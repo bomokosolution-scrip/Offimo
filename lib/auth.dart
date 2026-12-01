@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'core.dart';
@@ -39,10 +41,8 @@ class _AuthFrame extends StatelessWidget {
       );
 }
 
-Future<void> _enter(BuildContext c, String name) async {
-  appState.username = name;
-  Navigator.pushAndRemoveUntil(c, fadeRoute(const HomeShell()), (_) => false);
-}
+void _enter(BuildContext c) =>
+    Navigator.pushAndRemoveUntil(c, fadeRoute(const HomeShell()), (_) => false);
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -77,11 +77,14 @@ class _LoginState extends State<LoginScreen> {
       _failed = false;
       _busy = true;
     });
-    // TODO : appeler l'API d'authentification sécurisée.
-    await Future.delayed(const Duration(milliseconds: 700));
+    final err = await appState.signIn(_id.text.trim(), _pw.text);
     if (!mounted) return;
-    final id = _id.text.trim();
-    await _enter(context, id.contains('@') ? id.split('@').first : id);
+    if (err != null) {
+      setState(() => _busy = false);
+      showMsg(context, err, error: true);
+      return;
+    }
+    _enter(context);
   }
 
   @override
@@ -135,10 +138,12 @@ class _SignupState extends State<SignupScreen> {
       _pw = TextEditingController(),
       _pw2 = TextEditingController(),
       _ref = TextEditingController();
-  bool _ok = false, _busy = false, _tried = false;
+  bool _ok = false, _busy = false, _tried = false, _taken = false;
+  Timer? _debounce;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     for (final c in [_u, _e, _p, _pw, _pw2, _ref]) {
       c.dispose();
     }
@@ -153,10 +158,18 @@ class _SignupState extends State<SignupScreen> {
       return;
     }
     setState(() => _busy = true);
-    // TODO : créer le compte côté serveur (unicité e-mail / nom, parrainage).
-    await Future.delayed(const Duration(milliseconds: 800));
+    final err = await appState.signUp(
+        name: _u.text.trim(), email: _e.text.trim(), phone: _p.text.trim(), password: _pw.text, ref: _ref.text);
     if (!mounted) return;
-    await _enter(context, _u.text.trim());
+    setState(() => _busy = false);
+    if (err == 'CONFIRM') {
+      Navigator.pushReplacement(context, fadeRoute(const LoginScreen()));
+      showMsg(context, 'Compte créé. Confirmez votre adresse e-mail (lien reçu), puis connectez-vous.');
+    } else if (err != null) {
+      showMsg(context, err, error: true);
+    } else {
+      _enter(context);
+    }
   }
 
   @override
@@ -173,7 +186,19 @@ class _SignupState extends State<SignupScreen> {
         Form(
           key: _form,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppField('Nom d’utilisateur', Icons.person_outline, _u, validator: vUser),
+            AppField('Nom d’utilisateur', Icons.person_outline, _u,
+                validator: (v) => vUser(v) ?? (_taken ? 'Ce nom d’utilisateur est déjà pris' : null),
+                onChanged: (v) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 500), () async {
+                    if (vUser(v) != null) return;
+                    final free = await appState.usernameAvailable(v.trim());
+                    if (mounted) {
+                      setState(() => _taken = !free);
+                      _form.currentState?.validate();
+                    }
+                  });
+                }),
             const SizedBox(height: 14),
             AppField('Adresse e-mail', Icons.email_outlined, _e,
                 validator: vEmail, keyboard: TextInputType.emailAddress),
@@ -241,13 +266,13 @@ class _ForgotState extends State<ForgotScreen> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
-    // TODO : déclencher l'e-mail de réinitialisation côté serveur.
-    await Future.delayed(const Duration(milliseconds: 700));
-    if (mounted) {
-      setState(() {
-        _busy = false;
-        _sent = true;
-      });
+    final err = await appState.forgot(_e.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (err != null) {
+      showMsg(context, err, error: true);
+    } else {
+      setState(() => _sent = true);
     }
   }
 

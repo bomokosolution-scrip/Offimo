@@ -1,0 +1,7 @@
+project_id = "offimo"
+
+[functions.affrisend-ipn]
+verify_jwt = false   # appelée par Afrisend : protégée par signature HMAC
+
+[functions.login]
+verify_jwt = false   # appelée avant connexion

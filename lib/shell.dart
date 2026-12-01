@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'auth.dart';
 import 'core.dart';
@@ -11,8 +12,28 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _i = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    appState.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Au retour de la page de paiement, on recharge les soldes.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) appState.refresh();
+  }
+
   static const _titles = ['Accueil', 'Jeux', 'Réseau', 'Portefeuille', 'Plus'];
 
   @override
@@ -207,13 +228,14 @@ class MoneyScreen extends StatefulWidget {
 
 class _MoneyState extends State<MoneyScreen> {
   final _form = GlobalKey<FormState>();
-  final _a = TextEditingController();
+  final _a = TextEditingController(), _phone = TextEditingController();
   String _m = 'Mobile Money';
   bool _busy = false;
 
   @override
   void dispose() {
     _a.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -221,9 +243,24 @@ class _MoneyState extends State<MoneyScreen> {
     if (!_form.currentState!.validate()) return;
     final v = double.parse(_a.text.replaceAll(',', '.'));
     setState(() => _busy = true);
-    // TODO : appeler le prestataire de paiement via votre backend (jamais de clé secrète dans l'app).
-    await Future.delayed(const Duration(milliseconds: 700));
-    final err = widget.deposit ? appState.addDeposit(v) : appState.withdraw(v);
+    if (widget.deposit) {
+      final r = await appState.startDeposit(v);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (r.error != null) {
+        showMsg(context, r.error!, error: true);
+        return;
+      }
+      Navigator.pop(context);
+      if (r.url == null) {
+        showMsg(context, 'Dépôt enregistré (démo).');
+      } else {
+        showMsg(context, 'Finalisez le paiement dans la page qui s’ouvre. Votre solde sera mis à jour dès confirmation.');
+        await launchUrl(Uri.parse(r.url!), mode: LaunchMode.externalApplication);
+      }
+      return;
+    }
+    final err = await appState.withdraw(v, _m, _phone.text.trim());
     if (!mounted) return;
     setState(() => _busy = false);
     if (err != null) {
@@ -231,7 +268,7 @@ class _MoneyState extends State<MoneyScreen> {
       return;
     }
     Navigator.pop(context);
-    showMsg(context, widget.deposit ? 'Dépôt enregistré.' : 'Demande de retrait envoyée.');
+    showMsg(context, 'Demande de retrait envoyée. Elle sera vérifiée puis traitée.');
   }
 
   @override
@@ -240,7 +277,7 @@ class _MoneyState extends State<MoneyScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(d ? 'Dépôt' : 'Retrait')),
       body: Page2(children: [
-        const Banner2('Mode démonstration : aucun paiement réel n’est effectué tant que le prestataire n’est pas relié.'),
+        Banner2(Backend.enabled ? (d ? 'Vous serez redirigé vers la page de paiement sécurisée. Le solde est crédité après confirmation.' : 'Les retraits sont vérifiés avant d’être versés.') : 'Mode démonstration : aucun paiement réel n’est effectué.'),
         const SizedBox(height: 18),
         if (!d) ...[
           Text('Disponible au retrait : ${usd(appState.winnings)} (solde des gains)',
@@ -263,6 +300,12 @@ class _MoneyState extends State<MoneyScreen> {
               ],
               onChanged: (v) => setState(() => _m = v ?? _m),
             ),
+            if (!d) ...[
+              const SizedBox(height: 14),
+              AppField('Numéro de réception', Icons.phone_outlined, _phone,
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'Saisissez le numéro qui recevra l’argent' : vPhone(v),
+                  keyboard: TextInputType.phone, action: TextInputAction.done),
+            ],
             const SizedBox(height: 22),
             PButton(d ? 'Confirmer le dépôt' : 'Demander le retrait', _submit, loading: _busy),
           ]),
@@ -285,6 +328,7 @@ class AffiliateTab extends StatelessWidget {
           ]),
           Text(sub, style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade600)),
           const SizedBox(height: 8),
+          if (names.isEmpty) const Text('Personne pour le moment.', style: TextStyle(fontSize: 13)),
           for (final n in names)
             ListTile(
               dense: true,
@@ -299,25 +343,37 @@ class AffiliateTab extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: appState,
         builder: (_, __) {
-          final link = 'https://offimo.app/r/${appState.username}';
-          return Page2(children: [
-            Panel(
-              color: kNavy,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Votre lien personnel', style: TextStyle(color: Colors.white70)),
-                const SizedBox(height: 8),
-                SelectableText(link, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 14),
-                PButton('Copier le lien', () => copyText(context, link), icon: Icons.copy_rounded, outlined: true),
-              ]),
-            ),
-            const SizedBox(height: 14),
-            const Banner2('Les commissions sont calculées par le serveur et créditées au solde Bonus.'),
-            const SizedBox(height: 14),
-            _gen('Génération 1', 'Personnes parrainées directement par vous', ['amani', 'grace_k', 'jonathan']),
-            const SizedBox(height: 12),
-            _gen('Génération 2', 'Personnes parrainées par vos filleuls', ['esther', 'patrick', 'ruth', 'daniel', 'mireille']),
-          ]);
+          final code = appState.referralCode;
+          final link = 'https://offimo.app/r/$code'; // TODO : remplacer par votre vrai domaine / lien profond
+          final g1 = [for (final m in appState.network) if (m.gen == 1) m.username];
+          final g2 = [for (final m in appState.network) if (m.gen == 2) m.username];
+          return RefreshIndicator(
+            onRefresh: appState.refresh,
+            child: Page2(children: [
+              Panel(
+                color: kNavy,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Votre code de parrainage', style: TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 8),
+                  SelectableText(code, style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 28, letterSpacing: 2)),
+                  const SizedBox(height: 4),
+                  Text(link, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Expanded(child: PButton('Copier le code', () => copyText(context, code), icon: Icons.copy_rounded, outlined: true)),
+                    const SizedBox(width: 10),
+                    Expanded(child: PButton('Copier le lien', () => copyText(context, link), icon: Icons.link_rounded)),
+                  ]),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              const Banner2('Vos amis saisissent ce code à l’inscription. Les commissions sont calculées par le serveur et créditées au solde Bonus.'),
+              const SizedBox(height: 14),
+              _gen('Génération 1', 'Personnes parrainées directement par vous', g1),
+              const SizedBox(height: 12),
+              _gen('Génération 2', 'Personnes parrainées par vos filleuls', g2),
+            ]),
+          );
         },
       );
 }
@@ -342,7 +398,10 @@ class MoreTab extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.logout_rounded, color: kErr),
               title: const Text('Se déconnecter', style: TextStyle(fontWeight: FontWeight.w700, color: kErr)),
-              onTap: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const LoginScreen()), (_) => false),
+              onTap: () async {
+                await appState.signOut();
+                if (context.mounted) Navigator.pushAndRemoveUntil(context, fadeRoute(const LoginScreen()), (_) => false);
+              },
             ),
           ]),
         ),

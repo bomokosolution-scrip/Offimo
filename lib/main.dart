@@ -3,8 +3,13 @@ import 'package:flutter/material.dart';
 
 import 'auth.dart';
 import 'core.dart';
+import 'shell.dart';
 
-void main() => runApp(const OffimoApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Backend.init();
+  runApp(const OffimoApp());
+}
 
 class OffimoApp extends StatelessWidget {
   const OffimoApp({super.key, this.webFonts = true});
@@ -15,7 +20,7 @@ class OffimoApp extends StatelessWidget {
         title: 'OFFIMO',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(webFonts: webFonts),
-        home: const OnboardingScreen(),
+        home: Backend.signedIn ? const HomeShell() : const OnboardingScreen(),
       );
 }
 

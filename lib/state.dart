@@ -1,0 +1,216 @@
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'core.dart';
+
+/// Clés publiques injectées à la compilation :
+/// flutter build apk --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+/// Sans elles, l'application tourne en mode démonstration (données simulées).
+class Backend {
+  // Valeurs publiques (URL du projet + clé « publishable »), sûres dans l'application.
+  // Ne JAMAIS mettre ici la clé « secret » / service_role.
+  static const url = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://rqirbgfnecjtckdisbss.supabase.co');
+  static const anon = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: 'sb_publishable_X_zgTawfJqPTThLvAFyl6g_VBPdsWHb');
+  static bool get enabled => url.isNotEmpty && anon.isNotEmpty;
+  static SupabaseClient get c => Supabase.instance.client;
+  static Future<void> init() async {
+    if (enabled) await Supabase.initialize(url: url, anonKey: anon);
+  }
+
+  static bool get signedIn => enabled && c.auth.currentSession != null;
+}
+
+class Tx {
+  const Tx(this.label, this.amount, this.date, this.kind);
+  final String label, kind; // Dépôt, Retrait, Gain, Bonus, Mise
+  final double amount;
+  final DateTime date;
+}
+
+class Member {
+  const Member(this.gen, this.username);
+  final int gen;
+  final String username;
+}
+
+double _d(Object? v) => (v as num?)?.toDouble() ?? 0;
+
+String friendly(Object e) {
+  if (e is PostgrestException) return e.message;
+  if (e is AuthException) {
+    final m = e.message.toLowerCase();
+    if (m.contains('already') || m.contains('registered')) return 'Un compte existe déjà avec cette adresse e-mail.';
+    if (m.contains('database error')) return 'Ce nom d’utilisateur est déjà pris ou invalide.';
+    if (m.contains('rate limit') || m.contains('too many')) return 'Trop de tentatives. Patientez quelques minutes puis réessayez.';
+    if (m.contains('password')) return 'Mot de passe refusé : choisissez-en un plus robuste.';
+    if (m.contains('confirm')) return 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail).';
+    return 'Opération impossible pour le moment. Réessayez.';
+  }
+  if (e is FunctionException) {
+    final d = e.details;
+    if (d is Map && d['error'] != null) return '${d['error']}';
+    return 'Le service est momentanément indisponible. Réessayez.';
+  }
+  return 'Connexion impossible. Vérifiez votre réseau puis réessayez.';
+}
+
+class AppState extends ChangeNotifier {
+  AppState() {
+    if (!live) _seedDemo();
+  }
+  bool get live => Backend.enabled;
+
+  String username = 'joueur', referralCode = '';
+  double deposit = 0, winnings = 0, bonus = 0;
+  List<Tx> txs = [];
+  List<String> notifs = [];
+  List<Member> network = [];
+  double get total => deposit + winnings + bonus;
+
+  void _seedDemo() {
+    deposit = 50;
+    winnings = 120;
+    bonus = 15;
+    referralCode = 'demo';
+    final n = DateTime.now();
+    txs = [
+      Tx('Bonus affiliation G1', 15, n.subtract(const Duration(hours: 9)), 'Bonus'),
+      Tx('Gain – Tournoi Ludo', 50, n.subtract(const Duration(days: 1)), 'Gain'),
+      Tx('Gain – Dames', 70, n.subtract(const Duration(days: 2)), 'Gain'),
+      Tx('Dépôt Mobile Money', 50, n.subtract(const Duration(days: 3)), 'Dépôt'),
+    ];
+    notifs = ['Bienvenue sur OFFIMO ! (mode démonstration)'];
+    network = const [
+      Member(1, 'amani'), Member(1, 'grace_k'), Member(1, 'jonathan'),
+      Member(2, 'esther'), Member(2, 'patrick'), Member(2, 'ruth'),
+    ];
+  }
+
+  Future<void> refresh() async {
+    if (!live) return;
+    final c = Backend.c;
+    final uid = c.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final p = await c.from('profiles').select('username,referral_code').eq('id', uid).single();
+      final w = await c.from('wallets').select().eq('user_id', uid).single();
+      final t = await c.from('transactions').select().order('created_at', ascending: false).limit(100);
+      final n = await c.from('notifications').select().order('created_at', ascending: false).limit(50);
+      final net = await c.rpc('my_network');
+      username = p['username'] as String;
+      referralCode = p['referral_code'] as String;
+      deposit = _d(w['deposit_balance']);
+      winnings = _d(w['winnings_balance']);
+      bonus = _d(w['bonus_balance']);
+      txs = [for (final r in t) Tx(r['label'] as String, _d(r['amount']), DateTime.parse(r['created_at'] as String).toLocal(), r['kind'] as String)];
+      notifs = [for (final r in n) r['body'] as String];
+      network = [for (final r in (net as List)) Member(r['gen'] as int, r['username'] as String)];
+      notifyListeners();
+    } catch (e) {
+      debugPrint('refresh: $e');
+    }
+  }
+
+  Future<bool> usernameAvailable(String u) async {
+    if (!live) return true;
+    try {
+      return await Backend.c.rpc('username_available', params: {'u': u}) as bool;
+    } catch (_) {
+      return true; // la vérification finale se fait à l'inscription
+    }
+  }
+
+  /// Retourne null si OK, 'CONFIRM' si un e-mail de confirmation est requis, sinon un message d'erreur.
+  Future<String?> signUp({required String name, required String email, required String phone, required String password, required String ref}) async {
+    if (!live) {
+      username = name;
+      return null;
+    }
+    try {
+      final r = await Backend.c.auth.signUp(email: email, password: password, data: {'username': name, 'phone': phone, 'ref': ref.trim()});
+      if (r.session == null) return 'CONFIRM';
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+
+  Future<String?> signIn(String id, String password) async {
+    if (!live) {
+      username = id.contains('@') ? id.split('@').first : id;
+      return null;
+    }
+    try {
+      final r = await Backend.c.functions.invoke('login', body: {'identifier': id, 'password': password});
+      final d = r.data as Map;
+      await Backend.c.auth.setSession(d['refresh_token'] as String);
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+
+  Future<String?> forgot(String email) async {
+    if (!live) return null;
+    try {
+      await Backend.c.auth.resetPasswordForEmail(email.trim());
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+
+  Future<void> signOut() async {
+    if (live) await Backend.c.auth.signOut();
+    username = 'joueur';
+    if (live) {
+      deposit = winnings = bonus = 0;
+      txs = [];
+      notifs = [];
+      network = [];
+    }
+    notifyListeners();
+  }
+
+  /// Dépôt : en mode réel, renvoie l'URL de paiement Afrisend ; le solde n'est crédité
+  /// qu'à la réception du webhook signé (jamais sur la simple réponse de cette étape).
+  Future<({String? error, String? url})> startDeposit(double a) async {
+    if (!live) {
+      if (a < 1) return (error: 'Le montant minimum est de ${usd(1)}.', url: null);
+      deposit += a;
+      txs.insert(0, Tx('Dépôt (démo)', a, DateTime.now(), 'Dépôt'));
+      notifyListeners();
+      return (error: null, url: null);
+    }
+    try {
+      final r = await Backend.c.functions.invoke('create-payment', body: {'amount': a});
+      final u = (r.data as Map)['payment_url'] as String?;
+      return u == null ? (error: 'Paiement indisponible, réessayez.', url: null) : (error: null, url: u);
+    } catch (e) {
+      return (error: friendly(e), url: null);
+    }
+  }
+
+  Future<String?> withdraw(double a, String method, String account) async {
+    if (!live) {
+      if (a < 5) return 'Le retrait minimum est de ${usd(5)}.';
+      if (a > winnings) return 'Solde des gains insuffisant (${usd(winnings)} disponibles).';
+      winnings -= a;
+      txs.insert(0, Tx('Retrait (démo)', -a, DateTime.now(), 'Retrait'));
+      notifyListeners();
+      return null;
+    }
+    try {
+      await Backend.c.rpc('request_withdrawal', params: {'p_amount': a, 'p_method': method, 'p_account': account});
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+}
+
+final appState = AppState();

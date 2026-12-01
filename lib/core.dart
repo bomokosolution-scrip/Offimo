@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+export 'state.dart';
+
 const kNavy = Color(0xFF17233D);
 const kGold = Color(0xFFD9A441);
 const kIvory = Color(0xFFF7F5F0);
@@ -72,53 +74,6 @@ void showMsg(BuildContext c, String text, {bool error = false}) {
     ]),
   ));
 }
-
-// ───────────────────────── État (simulé, à remplacer par l'API) ─────────────────────────
-
-class Tx {
-  const Tx(this.label, this.amount, this.date, this.kind);
-  final String label, kind; // kind : Dépôt, Retrait, Gain, Bonus
-  final double amount;
-  final DateTime date;
-}
-
-class AppState extends ChangeNotifier {
-  String username = 'joueur';
-  double deposit = 50, winnings = 120, bonus = 15;
-  final List<Tx> txs = [
-    Tx('Dépôt Mobile Money', 50, DateTime.now().subtract(const Duration(days: 3)), 'Dépôt'),
-    Tx('Gain – Dames', 70, DateTime.now().subtract(const Duration(days: 2)), 'Gain'),
-    Tx('Gain – Tournoi Ludo', 50, DateTime.now().subtract(const Duration(days: 1)), 'Gain'),
-    Tx('Bonus affiliation G1', 15, DateTime.now().subtract(const Duration(hours: 9)), 'Bonus'),
-  ];
-  final List<String> notifs = [
-    'Bienvenue sur OFFIMO ! Complétez votre profil.',
-    'Le tournoi Dames du week-end ouvre ses inscriptions.',
-    'Un filleul vient de rejoindre votre réseau.',
-  ];
-  double get total => deposit + winnings + bonus;
-
-  String? addDeposit(double a) {
-    if (a < 1) return 'Le montant minimum est de ${usd(1)}.';
-    deposit += a;
-    txs.insert(0, Tx('Dépôt', a, DateTime.now(), 'Dépôt'));
-    notifs.insert(0, 'Dépôt de ${usd(a)} enregistré.');
-    notifyListeners();
-    return null;
-  }
-
-  String? withdraw(double a) {
-    if (a < 5) return 'Le retrait minimum est de ${usd(5)}.';
-    if (a > winnings) return 'Solde des gains insuffisant (${usd(winnings)} disponibles).';
-    winnings -= a;
-    txs.insert(0, Tx('Retrait', -a, DateTime.now(), 'Retrait'));
-    notifs.insert(0, 'Demande de retrait de ${usd(a)} en cours.');
-    notifyListeners();
-    return null;
-  }
-}
-
-final appState = AppState();
 
 // ───────────────────────── Validation ─────────────────────────
 
