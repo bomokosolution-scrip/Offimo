@@ -22,6 +22,11 @@ jobs:
           if [ ! -d android ]; then
             flutter create . --platforms android --org com.bomoki --project-name offimo
           fi
+      - name: Autoriser Internet dans l'APK release
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$f" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$f"
+          grep -n 'INTERNET' "$f"
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
@@ -41,3 +46,4 @@ jobs:
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
+            
