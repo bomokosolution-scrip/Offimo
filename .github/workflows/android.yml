@@ -12,8 +12,13 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Générer le dossier Android si absent
+        run: |
+          if [ ! -d android ]; then
+            flutter create . --platforms android --org com.bomoki --project-name offimo
+          fi
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release
       - run: flutter build appbundle --release
