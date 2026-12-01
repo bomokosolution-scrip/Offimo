@@ -150,7 +150,7 @@ class Dashboard extends StatelessWidget {
               Row(children: [
                 Expanded(child: PButton('Dépôt', () => go(context, const MoneyScreen(deposit: true)), icon: Icons.add_rounded)),
                 const SizedBox(width: 10),
-                Expanded(child: PButton('Retrait', () => go(context, const MoneyScreen(deposit: false)), outlined: true, icon: Icons.arrow_upward_rounded)),
+                Expanded(child: PButton('Retrait', () => go(context, const MoneyScreen(deposit: false)), outlined: true, dark: true, icon: Icons.arrow_upward_rounded)),
               ]),
             ]),
           ),
@@ -229,7 +229,7 @@ class MoneyScreen extends StatefulWidget {
 class _MoneyState extends State<MoneyScreen> {
   final _form = GlobalKey<FormState>();
   final _a = TextEditingController(), _phone = TextEditingController();
-  String _m = 'Mobile Money';
+  String _m = 'Orange Money';
   bool _busy = false;
 
   @override
@@ -290,16 +290,25 @@ class _MoneyState extends State<MoneyScreen> {
             AppField('Montant (USD)', Icons.payments_outlined, _a,
                 validator: vAmount, keyboard: const TextInputType.numberWithOptions(decimal: true), action: TextInputAction.done),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: _m,
-              decoration: const InputDecoration(labelText: 'Méthode', prefixIcon: Icon(Icons.account_balance_outlined)),
-              items: const [
-                DropdownMenuItem(value: 'Mobile Money', child: Text('Mobile Money')),
-                DropdownMenuItem(value: 'Carte bancaire', child: Text('Carte bancaire')),
-                DropdownMenuItem(value: 'Virement', child: Text('Virement')),
-              ],
-              onChanged: (v) => setState(() => _m = v ?? _m),
-            ),
+            if (d)
+              const Panel(
+                child: Text(
+                  'Vous choisirez votre moyen de paiement (Mobile Money, carte, etc.) sur la page de paiement sécurisée qui s’ouvre ensuite.',
+                  style: TextStyle(fontSize: 13, height: 1.4),
+                ),
+              )
+            else
+              DropdownButtonFormField<String>(
+                initialValue: _m,
+                decoration: const InputDecoration(labelText: 'Réseau de réception', prefixIcon: Icon(Icons.account_balance_outlined)),
+                items: const [
+                  DropdownMenuItem(value: 'Orange Money', child: Text('Orange Money')),
+                  DropdownMenuItem(value: 'M-Pesa', child: Text('M-Pesa')),
+                  DropdownMenuItem(value: 'Airtel Money', child: Text('Airtel Money')),
+                  DropdownMenuItem(value: 'Autre Mobile Money', child: Text('Autre Mobile Money')),
+                ],
+                onChanged: (v) => setState(() => _m = v ?? _m),
+              ),
             if (!d) ...[
               const SizedBox(height: 14),
               AppField('Numéro de réception', Icons.phone_outlined, _phone,
@@ -360,7 +369,7 @@ class AffiliateTab extends StatelessWidget {
                   Text(link, style: const TextStyle(color: Colors.white60, fontSize: 12)),
                   const SizedBox(height: 14),
                   Row(children: [
-                    Expanded(child: PButton('Copier le code', () => copyText(context, code), icon: Icons.copy_rounded, outlined: true)),
+                    Expanded(child: PButton('Copier le code', () => copyText(context, code), icon: Icons.copy_rounded, outlined: true, dark: true)),
                     const SizedBox(width: 10),
                     Expanded(child: PButton('Copier le lien', () => copyText(context, link), icon: Icons.link_rounded)),
                   ]),
