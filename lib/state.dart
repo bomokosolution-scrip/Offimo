@@ -51,7 +51,9 @@ String friendly(Object e) {
     if (m.contains('rate limit') || m.contains('too many')) return 'Trop de tentatives. Patientez quelques minutes puis réessayez.';
     if (m.contains('password')) return 'Mot de passe refusé : choisissez-en un plus robuste.';
     if (m.contains('confirm')) return 'Confirmez d’abord votre adresse e-mail (lien reçu par e-mail).';
-    return 'Opération impossible pour le moment. Réessayez.';
+    if (m.contains('sending') && m.contains('email')) return 'Envoi de l’e-mail de confirmation impossible (limite du service e-mail de Supabase). Détail : ${e.message}';
+    if (m.contains('signups not allowed') || m.contains('disabled')) return 'Les inscriptions sont désactivées dans Supabase.';
+    return 'Opération impossible (${e.statusCode ?? '?'}) : ${e.message}';
   }
   if (e is FunctionException) {
     final d = e.details;
