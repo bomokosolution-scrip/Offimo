@@ -12,13 +12,19 @@ class Backend {
   // Ne JAMAIS mettre ici la clé « secret » / service_role.
   static const url = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://rqirbgfnecjtckdisbss.supabase.co');
   static const anon = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: 'sb_publishable_X_zgTawfJqPTThLvAFyl6g_VBPdsWHb');
-  static bool get enabled => url.isNotEmpty && anon.isNotEmpty;
+  static bool _ready = false;
+  static bool get configured => url.isNotEmpty && anon.isNotEmpty;
+
+  /// Vrai seulement une fois Supabase initialisé (faux dans les tests => mode démo).
+  static bool get enabled => _ready;
   static SupabaseClient get c => Supabase.instance.client;
   static Future<void> init() async {
-    if (enabled) await Supabase.initialize(url: url, anonKey: anon);
+    if (!configured) return;
+    await Supabase.initialize(url: url, anonKey: anon);
+    _ready = true;
   }
 
-  static bool get signedIn => enabled && c.auth.currentSession != null;
+  static bool get signedIn => _ready && c.auth.currentSession != null;
 }
 
 class Tx {
