@@ -139,10 +139,10 @@ class OffimoLogo extends StatelessWidget {
 }
 
 class PButton extends StatelessWidget {
-  const PButton(this.label, this.onTap, {super.key, this.outlined = false, this.loading = false, this.icon});
+  const PButton(this.label, this.onTap, {super.key, this.outlined = false, this.loading = false, this.icon, this.dark = false});
   final String label;
   final VoidCallback? onTap;
-  final bool outlined, loading;
+  final bool outlined, loading, dark;
   final IconData? icon;
   @override
   Widget build(BuildContext context) {
@@ -151,7 +151,7 @@ class PButton extends StatelessWidget {
         ? SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2.2, color: outlined ? kNavy : Colors.white))
+            child: CircularProgressIndicator(strokeWidth: 2.2, color: outlined && !dark ? kNavy : Colors.white))
         : Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 19), const SizedBox(width: 8)],
             Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -163,7 +163,7 @@ class PButton extends StatelessWidget {
           ? OutlinedButton(
               onPressed: cb,
               style: OutlinedButton.styleFrom(
-                  foregroundColor: kNavy, side: const BorderSide(color: kGold), shape: shape),
+                  foregroundColor: dark ? Colors.white : kNavy, side: const BorderSide(color: kGold), shape: shape),
               child: child)
           : FilledButton(
               onPressed: cb,
