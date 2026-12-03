@@ -14,6 +14,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _i = 0;
+  final _key = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -34,19 +35,34 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) appState.refresh();
   }
 
-  static const _titles = ['Accueil', 'Jeux', 'Réseau', 'Portefeuille', 'Plus'];
+  void _tap(int i) {
+    if (i == 2) {
+      go(context, const SupportScreen());
+    } else {
+      setState(() => _i = i);
+    }
+  }
+
+  static const _titles = ['', 'Réseau', '', 'Amis', 'Profil'];
 
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      Dashboard(onTab: (i) => setState(() => _i = i)),
-      const GamesHub(),
+      const Dashboard(),
       const AffiliateTab(),
-      const WalletTab(),
-      const MoreTab(),
+      const SizedBox.shrink(),
+      const FriendsTab(),
+      const ProfileTab(),
     ];
     return Scaffold(
+      key: _key,
+      drawer: const _AppDrawer(),
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        leading: IconButton(
+            tooltip: 'Menu',
+            icon: const Icon(Icons.menu_rounded, size: 28),
+            onPressed: () => _key.currentState?.openDrawer()),
         title: Text(_titles[_i], style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           ListenableBuilder(
@@ -66,19 +82,142 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         duration: const Duration(milliseconds: 220),
         child: KeyedSubtree(key: ValueKey(_i), child: pages[_i]),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _i,
-        onDestinationSelected: (i) => setState(() => _i = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Accueil'),
-          NavigationDestination(icon: Icon(Icons.sports_esports_outlined), selectedIcon: Icon(Icons.sports_esports_rounded), label: 'Jeux'),
-          NavigationDestination(icon: Icon(Icons.hub_outlined), selectedIcon: Icon(Icons.hub_rounded), label: 'Réseau'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet_rounded), label: 'Portefeuille'),
-          NavigationDestination(icon: Icon(Icons.menu_rounded), label: 'Plus'),
-        ],
+      bottomNavigationBar: _BottomNav(index: _i, onTap: _tap),
+    );
+  }
+}
+
+class _BottomNav extends StatelessWidget {
+  const _BottomNav({required this.index, required this.onTap});
+  final int index;
+  final ValueChanged<int> onTap;
+
+  Widget _item(int i, IconData ic, String label) {
+    final on = index == i;
+    final col = on ? kNavy : const Color(0xFF94A3B8);
+    return Expanded(
+      child: InkWell(
+        onTap: () => onTap(i),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Column(children: [
+            Icon(ic, color: col, size: 24),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: col)),
+          ]),
+        ),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 84,
+            child: Stack(children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 62,
+                child: Container(
+                  decoration: const BoxDecoration(
+                      color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE2E8F0)))),
+                  child: Row(children: [
+                    _item(0, Icons.home_rounded, 'Accueil'),
+                    _item(1, Icons.hub_rounded, 'Réseau'),
+                    const Expanded(child: SizedBox()),
+                    _item(3, Icons.groups_rounded, 'Amis'),
+                    _item(4, Icons.person_rounded, 'Profil'),
+                  ]),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 84,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: GestureDetector(
+                    onTap: () => onTap(2),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF059669),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .15), blurRadius: 8)],
+                        ),
+                        child: const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 25),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('Service Client',
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF059669))),
+                    ]),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _AppDrawer extends StatelessWidget {
+  const _AppDrawer();
+  Widget _t(BuildContext c, IconData i, String t, Widget Function() p) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          tileColor: const Color(0xFFF8FAFC),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          leading: Icon(i, color: kNavy),
+          title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          onTap: () {
+            Navigator.pop(c);
+            go(c, p());
+          },
+        ),
+      );
+  @override
+  Widget build(BuildContext context) => Drawer(
+        child: SafeArea(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            const Text('Menu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            _t(context, Icons.sports_esports_rounded, 'Jeux', () => const _Framed('Jeux', GamesHub())),
+            _t(context, Icons.emoji_events_rounded, 'Tournois', () => const TournamentsScreen()),
+            _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
+            _t(context, Icons.notifications_none_rounded, 'Notifications', () => const NotificationsScreen()),
+            _t(context, Icons.support_agent_rounded, 'Service client', () => const SupportScreen()),
+            ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              leading: const Icon(Icons.logout_rounded, color: kErr),
+              title: const Text('Se déconnecter', style: TextStyle(fontWeight: FontWeight.w700, color: kErr)),
+              onTap: () => _logout(context),
+            ),
+          ]),
+        ),
+      );
+}
+
+Future<void> _logout(BuildContext context) async {
+  await appState.signOut();
+  if (context.mounted) Navigator.pushAndRemoveUntil(context, fadeRoute(const LoginScreen()), (_) => false);
+}
+
+class _Framed extends StatelessWidget {
+  const _Framed(this.title, this.child);
+  final String title;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))), body: child);
 }
 
 // ───────────────────────── Accueil ─────────────────────────
@@ -129,48 +268,280 @@ class TxTile extends StatelessWidget {
 }
 
 class Dashboard extends StatelessWidget {
-  const Dashboard({super.key, required this.onTab});
-  final ValueChanged<int> onTab;
+  const Dashboard({super.key});
+
+  Widget _quick(BuildContext c, IconData i, String t, String sub, Widget p) => Expanded(
+        child: GestureDetector(
+          onTap: () => go(c, p),
+          child: Container(
+            height: 112,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Icon(i, color: kNavy, size: 26),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF0F172A))),
+                Text(sub, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              ]),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _gold(String t, IconData i, VoidCallback f) => Expanded(
+        child: SizedBox(
+          height: 48,
+          child: FilledButton.icon(
+            onPressed: f,
+            icon: Icon(i, size: 18),
+            label: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+            style: FilledButton.styleFrom(
+                backgroundColor: kGold,
+                foregroundColor: const Color(0xFF0F172A),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: appState,
         builder: (_, __) => Page2(children: [
-          Text('Bonjour, ${appState.username} 👋',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kNavy)),
+          const Center(child: OffimoLogo(size: 96)),
+          const SizedBox(height: 4),
+          Center(
+            child: Text('Bonjour, ${appState.username}',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+          ),
+          const SizedBox(height: 12),
+          _BalanceCard(onDeposit: () => go(context, const MoneyScreen(deposit: true))),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(24)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Solde total', style: TextStyle(color: Colors.white70)),
-              const SizedBox(height: 6),
-              Text(usd(appState.total),
-                  style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 16),
-              Row(children: [
-                Expanded(child: PButton('Dépôt', () => go(context, const MoneyScreen(deposit: true)), icon: Icons.add_rounded)),
-                const SizedBox(width: 10),
-                Expanded(child: PButton('Retrait', () => go(context, const MoneyScreen(deposit: false)), outlined: true, dark: true, icon: Icons.arrow_upward_rounded)),
+          _BoardCard(onPlay: () => go(context, const _Framed('Jeux', GamesHub()))),
+          const SizedBox(height: 12),
+          Row(children: [
+            _gold('Jouer avec un ami', Icons.people_alt_rounded,
+                () => go(context, const _Framed('Amis', FriendsTab()))),
+            const SizedBox(width: 10),
+            _gold('Tournois', Icons.emoji_events_rounded, () => go(context, const TournamentsScreen())),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            _quick(context, Icons.north_east_rounded, 'Retrait', 'Retirer mes gains', const MoneyScreen(deposit: false)),
+            const SizedBox(width: 10),
+            _quick(context, Icons.add_card_rounded, 'Dépôt', 'Recharger', const MoneyScreen(deposit: true)),
+            const SizedBox(width: 10),
+            _quick(context, Icons.receipt_long_rounded, 'Finance', 'Privé, que vous', const _Framed('Finance', WalletTab())),
+          ]),
+        ]),
+      );
+}
+
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.onDeposit});
+  final VoidCallback onDeposit;
+  Widget _mini(String l, double v) => Expanded(
+        child: Column(children: [
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(usd(v), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
+          Text(l, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5)),
+        ]),
+      );
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+            color: const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 14, offset: const Offset(0, 6))]),
+        child: Column(children: [
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Solde disponible',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w700, fontSize: 12.5)),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(usd(appState.total),
+                      style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
+                ),
               ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), shape: BoxShape.circle),
+              child: const Icon(Icons.account_balance_wallet_rounded, color: kGold, size: 24),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            _mini('Dépôt', appState.deposit),
+            _mini('Gains', appState.winnings),
+            _mini('Bonus', appState.bonus),
+            TextButton(
+              onPressed: onDeposit,
+              style: TextButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF0F172A),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+              child: const Text('+ Dépôt', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+            ),
+          ]),
+        ]),
+      );
+}
+
+class _BoardCard extends StatelessWidget {
+  const _BoardCard({required this.onPlay});
+  final VoidCallback onPlay;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 4))]),
+        child: Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Jeu de dames', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(20)),
+              child: const Text('● EN LIGNE',
+                  style: TextStyle(color: Color(0xFF059669), fontSize: 10, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: onPlay,
+            child: AspectRatio(
+              aspectRatio: 1.15,
+              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: CustomPaint(painter: _BoardPainter())),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: PButton('Jouer maintenant', onPlay, icon: Icons.play_arrow_rounded),
+          ),
+        ]),
+      );
+}
+
+/// Damier 10×10 avec pions, dessiné en code (aucune image à charger).
+class _BoardPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size s) {
+    final side = s.shortestSide;
+    final ox = (s.width - side) / 2, oy = (s.height - side) / 2;
+    final q = side / 10;
+    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF3B2A1A));
+    for (var r = 0; r < 10; r++) {
+      for (var c = 0; c < 10; c++) {
+        final dark = (r + c) % 2 == 1;
+        final rect = Rect.fromLTWH(ox + c * q, oy + r * q, q, q);
+        canvas.drawRect(rect, Paint()..color = dark ? const Color(0xFF8B5A2B) : const Color(0xFFF1DFC0));
+        if (dark && (r < 4 || r > 5)) {
+          final col = r < 4 ? const Color(0xFF1B1B1B) : const Color(0xFFF8F4EC);
+          final ctr = rect.center;
+          canvas.drawCircle(ctr.translate(0, q * .04), q * .38, Paint()..color = Colors.black.withValues(alpha: .35));
+          canvas.drawCircle(ctr, q * .38, Paint()..color = col);
+          canvas.drawCircle(
+              ctr,
+              q * .26,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1
+                ..color = (r < 4 ? Colors.white : Colors.black).withValues(alpha: .18));
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+class FriendsTab extends StatelessWidget {
+  const FriendsTab({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) {
+          final mine = appState.network.where((m) => m.gen == 1).toList();
+          return Page2(children: [
+            const Text('Jouer avec un ami', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (mine.isEmpty)
+              const Banner2('Vos amis apparaissent ici dès qu’ils s’inscrivent avec votre code de parrainage.'),
+            for (final m in mine)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Panel(
+                  child: Row(children: [
+                    CircleAvatar(
+                        backgroundColor: kNavy,
+                        child: Text(m.username.isEmpty ? '?' : m.username[0].toUpperCase(),
+                            style: const TextStyle(color: Colors.white))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(m.username, style: const TextStyle(fontWeight: FontWeight.w800))),
+                    FilledButton(
+                      onPressed: () => go(context, const CheckersScreen()),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                      child: const Text('Jouer'),
+                    ),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 8),
+            PButton('Inviter un ami', () => copyText(context, 'Rejoins-moi sur OFFIMO avec mon code : ${appState.referralCode}'),
+                icon: Icons.share_rounded),
+          ]);
+        },
+      );
+}
+
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) => Page2(children: [
+          Center(
+            child: CircleAvatar(
+              radius: 38,
+              backgroundColor: kNavy,
+              child: Text(appState.username.isEmpty ? '?' : appState.username[0].toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Center(child: Text(appState.username, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 18),
+          Panel(
+            child: Column(children: [
+              _row('Solde total', usd(appState.total)),
+              _row('Code de parrainage', appState.referralCode),
+              _row('Filleuls', '${appState.network.length}'),
             ]),
           ),
           const SizedBox(height: 14),
-          Row(children: [
-            _Bal('Dépôt', appState.deposit, Icons.savings_outlined, const Color(0xFF4776C8)),
-            const SizedBox(width: 10),
-            _Bal('Gains', appState.winnings, Icons.emoji_events_outlined, kGold),
-            const SizedBox(width: 10),
-            _Bal('Bonus', appState.bonus, Icons.card_giftcard_outlined, const Color(0xFF2A9D8F)),
-          ]),
-          const SizedBox(height: 22),
-          Row(children: [
-            const Expanded(child: Text('Dernières transactions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-            TextButton(onPressed: () => onTab(3), child: const Text('Tout voir')),
-          ]),
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(children: [for (final t in appState.txs.take(3)) TxTile(t)]),
-          ),
+          const MoreTab(),
+        ]),
+      );
+  Widget _row(String a, String b) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          Expanded(child: Text(a, style: const TextStyle(color: Color(0xFF64748B)))),
+          Text(b, style: const TextStyle(fontWeight: FontWeight.w800)),
         ]),
       );
 }
@@ -256,7 +627,7 @@ class _MoneyState extends State<MoneyScreen> {
         showMsg(context, 'Dépôt enregistré (démo).');
       } else {
         showMsg(context, 'Finalisez le paiement dans la page qui s’ouvre. Votre solde sera mis à jour dès confirmation.');
-        await launchUrl(Uri.parse(r.url!), mode: LaunchMode.externalApplication);
+        await launchUrl(Uri.parse(r.url!), mode: LaunchMode.inAppBrowserView);
       }
       return;
     }
@@ -398,7 +769,7 @@ class MoreTab extends StatelessWidget {
         onTap: () => go(c, p),
       );
   @override
-  Widget build(BuildContext context) => Page2(children: [
+  Widget build(BuildContext context) => Column(children: [
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Column(children: [
