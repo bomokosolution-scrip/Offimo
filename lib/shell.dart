@@ -1,0 +1,831 @@
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'auth.dart';
+import 'core.dart';
+import 'games.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  int _i = 0;
+  final _key = GlobalKey<ScaffoldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    appState.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Au retour de la page de paiement, on recharge les soldes.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) appState.refresh();
+  }
+
+  void _tap(int i) {
+    if (i == 2) {
+      go(context, const SupportScreen());
+    } else {
+      setState(() => _i = i);
+    }
+  }
+
+  static const _titles = ['', 'Réseau', '', 'Amis', 'Profil'];
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      const Dashboard(),
+      const AffiliateTab(),
+      const SizedBox.shrink(),
+      const FriendsTab(),
+      const ProfileTab(),
+    ];
+    return Scaffold(
+      key: _key,
+      drawer: const _AppDrawer(),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        leading: IconButton(
+            tooltip: 'Menu',
+            icon: const Icon(Icons.menu_rounded, size: 28),
+            onPressed: () => _key.currentState?.openDrawer()),
+        title: Text(_titles[_i], style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          ListenableBuilder(
+            listenable: appState,
+            builder: (_, __) => IconButton(
+              tooltip: 'Notifications',
+              icon: Badge(
+                  isLabelVisible: appState.notifs.isNotEmpty,
+                  label: Text('${appState.notifs.length}'),
+                  child: const Icon(Icons.notifications_none_rounded)),
+              onPressed: () => go(context, const NotificationsScreen()),
+            ),
+          ),
+        ],
+      ),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: KeyedSubtree(key: ValueKey(_i), child: pages[_i]),
+      ),
+      bottomNavigationBar: _BottomNav(index: _i, onTap: _tap),
+    );
+  }
+}
+
+class _BottomNav extends StatelessWidget {
+  const _BottomNav({required this.index, required this.onTap});
+  final int index;
+  final ValueChanged<int> onTap;
+
+  Widget _item(int i, IconData ic, String label) {
+    final on = index == i;
+    final col = on ? kNavy : const Color(0xFF94A3B8);
+    return Expanded(
+      child: InkWell(
+        onTap: () => onTap(i),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Column(children: [
+            Icon(ic, color: col, size: 24),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: col)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 84,
+            child: Stack(children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 62,
+                child: Container(
+                  decoration: const BoxDecoration(
+                      color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE2E8F0)))),
+                  child: Row(children: [
+                    _item(0, Icons.home_rounded, 'Accueil'),
+                    _item(1, Icons.hub_rounded, 'Réseau'),
+                    const Expanded(child: SizedBox()),
+                    _item(3, Icons.groups_rounded, 'Amis'),
+                    _item(4, Icons.person_rounded, 'Profil'),
+                  ]),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 84,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: GestureDetector(
+                    onTap: () => onTap(2),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF059669),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .15), blurRadius: 8)],
+                        ),
+                        child: const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 25),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('Service Client',
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF059669))),
+                    ]),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _AppDrawer extends StatelessWidget {
+  const _AppDrawer();
+  Widget _t(BuildContext c, IconData i, String t, Widget Function() p) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          tileColor: const Color(0xFFF8FAFC),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          leading: Icon(i, color: kNavy),
+          title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          onTap: () {
+            Navigator.pop(c);
+            go(c, p());
+          },
+        ),
+      );
+  @override
+  Widget build(BuildContext context) => Drawer(
+        child: SafeArea(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            const Text('Menu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            _t(context, Icons.sports_esports_rounded, 'Jeux', () => const _Framed('Jeux', GamesHub())),
+            _t(context, Icons.emoji_events_rounded, 'Tournois', () => const TournamentsScreen()),
+            _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
+            _t(context, Icons.notifications_none_rounded, 'Notifications', () => const NotificationsScreen()),
+            _t(context, Icons.support_agent_rounded, 'Service client', () => const SupportScreen()),
+            ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              leading: const Icon(Icons.logout_rounded, color: kErr),
+              title: const Text('Se déconnecter', style: TextStyle(fontWeight: FontWeight.w700, color: kErr)),
+              onTap: () => _logout(context),
+            ),
+          ]),
+        ),
+      );
+}
+
+Future<void> _logout(BuildContext context) async {
+  await appState.signOut();
+  if (context.mounted) Navigator.pushAndRemoveUntil(context, fadeRoute(const LoginScreen()), (_) => false);
+}
+
+class _Framed extends StatelessWidget {
+  const _Framed(this.title, this.child);
+  final String title;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))), body: child);
+}
+
+// ───────────────────────── Accueil ─────────────────────────
+
+class TxTile extends StatelessWidget {
+  const TxTile(this.t, {super.key});
+  final Tx t;
+  @override
+  Widget build(BuildContext context) {
+    final plus = t.amount >= 0;
+    final d = t.date;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: (plus ? const Color(0xFF2A9D8F) : kErr).withValues(alpha: .12),
+        child: Icon(plus ? Icons.south_west_rounded : Icons.north_east_rounded,
+            size: 18, color: plus ? const Color(0xFF2A9D8F) : kErr),
+      ),
+      title: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+      subtitle: Text('${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')} · ${t.kind}',
+          style: const TextStyle(fontSize: 12)),
+      trailing: Text('${plus ? '+' : '-'}${usd(t.amount.abs())}',
+          style: TextStyle(fontWeight: FontWeight.w800, color: plus ? const Color(0xFF2A9D8F) : kErr)),
+    );
+  }
+}
+
+class Dashboard extends StatelessWidget {
+  const Dashboard({super.key});
+
+  Widget _quick(BuildContext c, IconData i, String t, String sub, Widget p) => Expanded(
+        child: GestureDetector(
+          onTap: () => go(c, p),
+          child: Container(
+            height: 112,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Icon(i, color: kNavy, size: 26),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF0F172A))),
+                Text(sub, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              ]),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _gold(String t, IconData i, VoidCallback f) => Expanded(
+        child: SizedBox(
+          height: 48,
+          child: FilledButton.icon(
+            onPressed: f,
+            icon: Icon(i, size: 18),
+            label: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+            style: FilledButton.styleFrom(
+                backgroundColor: kGold,
+                foregroundColor: const Color(0xFF0F172A),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) => Page2(children: [
+          const Center(child: OffimoLogo(size: 96)),
+          const SizedBox(height: 4),
+          Center(
+            child: Text('Bonjour, ${appState.username}',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+          ),
+          const SizedBox(height: 12),
+          _BalanceCard(onDeposit: () => go(context, const MoneyScreen(deposit: true))),
+          const SizedBox(height: 14),
+          _BoardCard(onPlay: () => go(context, const _Framed('Jeux', GamesHub()))),
+          const SizedBox(height: 12),
+          Row(children: [
+            _gold('Jouer avec un ami', Icons.people_alt_rounded,
+                () => go(context, const _Framed('Amis', FriendsTab()))),
+            const SizedBox(width: 10),
+            _gold('Tournois', Icons.emoji_events_rounded, () => go(context, const TournamentsScreen())),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            _quick(context, Icons.north_east_rounded, 'Retrait', 'Retirer mes gains', const MoneyScreen(deposit: false)),
+            const SizedBox(width: 10),
+            _quick(context, Icons.add_card_rounded, 'Dépôt', 'Recharger', const MoneyScreen(deposit: true)),
+            const SizedBox(width: 10),
+            _quick(context, Icons.receipt_long_rounded, 'Finance', 'Privé, que vous', const _Framed('Finance', WalletTab())),
+          ]),
+        ]),
+      );
+}
+
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.onDeposit});
+  final VoidCallback onDeposit;
+  Widget _mini(String l, double v) => Expanded(
+        child: Column(children: [
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(usd(v), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
+          Text(l, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5)),
+        ]),
+      );
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+            color: const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 14, offset: const Offset(0, 6))]),
+        child: Column(children: [
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Solde disponible',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w700, fontSize: 12.5)),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(usd(appState.total),
+                      style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
+                ),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), shape: BoxShape.circle),
+              child: const Icon(Icons.account_balance_wallet_rounded, color: kGold, size: 24),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            _mini('Dépôt', appState.deposit),
+            _mini('Gains', appState.winnings),
+            _mini('Bonus', appState.bonus),
+            TextButton(
+              onPressed: onDeposit,
+              style: TextButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF0F172A),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+              child: const Text('+ Dépôt', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+            ),
+          ]),
+        ]),
+      );
+}
+
+class _BoardCard extends StatelessWidget {
+  const _BoardCard({required this.onPlay});
+  final VoidCallback onPlay;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 4))]),
+        child: Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Jeu de dames', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(20)),
+              child: const Text('● EN LIGNE',
+                  style: TextStyle(color: Color(0xFF059669), fontSize: 10, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: onPlay,
+            child: AspectRatio(
+              aspectRatio: 1.15,
+              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: CustomPaint(painter: _BoardPainter())),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: PButton('Jouer maintenant', onPlay, icon: Icons.play_arrow_rounded),
+          ),
+        ]),
+      );
+}
+
+/// Damier 10×10 avec pions, dessiné en code (aucune image à charger).
+class _BoardPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size s) {
+    final side = s.shortestSide;
+    final ox = (s.width - side) / 2, oy = (s.height - side) / 2;
+    final q = side / 10;
+    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF3B2A1A));
+    for (var r = 0; r < 10; r++) {
+      for (var c = 0; c < 10; c++) {
+        final dark = (r + c) % 2 == 1;
+        final rect = Rect.fromLTWH(ox + c * q, oy + r * q, q, q);
+        canvas.drawRect(rect, Paint()..color = dark ? const Color(0xFF8B5A2B) : const Color(0xFFF1DFC0));
+        if (dark && (r < 4 || r > 5)) {
+          final col = r < 4 ? const Color(0xFF1B1B1B) : const Color(0xFFF8F4EC);
+          final ctr = rect.center;
+          canvas.drawCircle(ctr.translate(0, q * .04), q * .38, Paint()..color = Colors.black.withValues(alpha: .35));
+          canvas.drawCircle(ctr, q * .38, Paint()..color = col);
+          canvas.drawCircle(
+              ctr,
+              q * .26,
+              Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1
+                ..color = (r < 4 ? Colors.white : Colors.black).withValues(alpha: .18));
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+class FriendsTab extends StatelessWidget {
+  const FriendsTab({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) {
+          final mine = appState.network.where((m) => m.gen == 1).toList();
+          return Page2(children: [
+            const Text('Jouer avec un ami', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (mine.isEmpty)
+              const Banner2('Vos amis apparaissent ici dès qu’ils s’inscrivent avec votre code de parrainage.'),
+            for (final m in mine)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Panel(
+                  child: Row(children: [
+                    CircleAvatar(
+                        backgroundColor: kNavy,
+                        child: Text(m.username.isEmpty ? '?' : m.username[0].toUpperCase(),
+                            style: const TextStyle(color: Colors.white))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(m.username, style: const TextStyle(fontWeight: FontWeight.w800))),
+                    FilledButton(
+                      onPressed: () => go(context, const CheckersScreen()),
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                      child: const Text('Jouer'),
+                    ),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 8),
+            PButton('Inviter un ami', () => copyText(context, 'Rejoins-moi sur OFFIMO avec mon code : ${appState.referralCode}'),
+                icon: Icons.share_rounded),
+          ]);
+        },
+      );
+}
+
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({super.key});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) => Page2(children: [
+          Center(
+            child: CircleAvatar(
+              radius: 38,
+              backgroundColor: kNavy,
+              child: Text(appState.username.isEmpty ? '?' : appState.username[0].toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Center(child: Text(appState.username, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 18),
+          Panel(
+            child: Column(children: [
+              _row('Solde total', usd(appState.total)),
+              _row('Code de parrainage', appState.referralCode),
+              _row('Filleuls', '${appState.network.length}'),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          const MoreTab(),
+        ]),
+      );
+  Widget _row(String a, String b) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          Expanded(child: Text(a, style: const TextStyle(color: Color(0xFF64748B)))),
+          Text(b, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+      );
+}
+
+// ───────────────────────── Portefeuille ─────────────────────────
+
+class WalletTab extends StatefulWidget {
+  const WalletTab({super.key});
+  @override
+  State<WalletTab> createState() => _WalletTabState();
+}
+
+class _WalletTabState extends State<WalletTab> {
+  String _f = 'Tout';
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) {
+          final list = appState.txs.where((t) => _f == 'Tout' || t.kind == _f).toList();
+          return Page2(children: [
+            Row(children: [
+              Expanded(child: PButton('Dépôt', () => go(context, const MoneyScreen(deposit: true)), icon: Icons.add_rounded)),
+              const SizedBox(width: 10),
+              Expanded(child: PButton('Retrait', () => go(context, const MoneyScreen(deposit: false)), outlined: true, icon: Icons.arrow_upward_rounded)),
+            ]),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final k in ['Tout', 'Dépôt', 'Retrait', 'Gain', 'Bonus'])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(label: Text(k), selected: _f == k, onSelected: (_) => setState(() => _f = k)),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: list.isEmpty
+                  ? const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Aucune transaction.')))
+                  : Column(children: [for (final t in list) TxTile(t)]),
+            ),
+          ]);
+        },
+      );
+}
+
+class MoneyScreen extends StatefulWidget {
+  const MoneyScreen({super.key, required this.deposit});
+  final bool deposit;
+  @override
+  State<MoneyScreen> createState() => _MoneyState();
+}
+
+class _MoneyState extends State<MoneyScreen> {
+  final _form = GlobalKey<FormState>();
+  final _a = TextEditingController(), _phone = TextEditingController();
+  String _m = 'Orange Money';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _a.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_form.currentState!.validate()) return;
+    final v = double.parse(_a.text.replaceAll(',', '.'));
+    setState(() => _busy = true);
+    if (widget.deposit) {
+      final r = await appState.startDeposit(v);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (r.error != null) {
+        showMsg(context, r.error!, error: true);
+        return;
+      }
+      Navigator.pop(context);
+      if (r.url == null) {
+        showMsg(context, 'Dépôt enregistré (démo).');
+      } else {
+        showMsg(context, 'Finalisez le paiement dans la page qui s’ouvre. Votre solde sera mis à jour dès confirmation.');
+        await launchUrl(Uri.parse(r.url!), mode: LaunchMode.inAppBrowserView);
+      }
+      return;
+    }
+    final err = await appState.withdraw(v, _m, _phone.text.trim());
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (err != null) {
+      showMsg(context, err, error: true);
+      return;
+    }
+    Navigator.pop(context);
+    showMsg(context, 'Demande de retrait envoyée. Elle sera vérifiée puis traitée.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.deposit;
+    return Scaffold(
+      appBar: AppBar(title: Text(d ? 'Dépôt' : 'Retrait')),
+      body: Page2(children: [
+        Banner2(Backend.enabled ? (d ? 'Vous serez redirigé vers la page de paiement sécurisée. Le solde est crédité après confirmation.' : 'Les retraits sont vérifiés avant d’être versés.') : 'Mode démonstration : aucun paiement réel n’est effectué.'),
+        const SizedBox(height: 18),
+        if (!d) ...[
+          Text('Disponible au retrait : ${usd(appState.winnings)} (solde des gains)',
+              style: TextStyle(color: Colors.blueGrey.shade700)),
+          const SizedBox(height: 12),
+        ],
+        Form(
+          key: _form,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AppField('Montant (USD)', Icons.payments_outlined, _a,
+                validator: vAmount, keyboard: const TextInputType.numberWithOptions(decimal: true), action: TextInputAction.done),
+            const SizedBox(height: 14),
+            if (d)
+              const Panel(
+                child: Text(
+                  'Vous choisirez votre moyen de paiement (Mobile Money, carte, etc.) sur la page de paiement sécurisée qui s’ouvre ensuite.',
+                  style: TextStyle(fontSize: 13, height: 1.4),
+                ),
+              )
+            else
+              DropdownButtonFormField<String>(
+                initialValue: _m,
+                decoration: const InputDecoration(labelText: 'Réseau de réception', prefixIcon: Icon(Icons.account_balance_outlined)),
+                items: const [
+                  DropdownMenuItem(value: 'Orange Money', child: Text('Orange Money')),
+                  DropdownMenuItem(value: 'M-Pesa', child: Text('M-Pesa')),
+                  DropdownMenuItem(value: 'Airtel Money', child: Text('Airtel Money')),
+                  DropdownMenuItem(value: 'Autre Mobile Money', child: Text('Autre Mobile Money')),
+                ],
+                onChanged: (v) => setState(() => _m = v ?? _m),
+              ),
+            if (!d) ...[
+              const SizedBox(height: 14),
+              AppField('Numéro de réception', Icons.phone_outlined, _phone,
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'Saisissez le numéro qui recevra l’argent' : vPhone(v),
+                  keyboard: TextInputType.phone, action: TextInputAction.done),
+            ],
+            const SizedBox(height: 22),
+            PButton(d ? 'Confirmer le dépôt' : 'Demander le retrait', _submit, loading: _busy),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── Réseau (affiliation) ─────────────────────────
+
+class AffiliateTab extends StatelessWidget {
+  const AffiliateTab({super.key});
+
+  Widget _gen(String title, String sub, List<String> names) => Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+            Text('${names.length}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: kGold)),
+          ]),
+          Text(sub, style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade600)),
+          const SizedBox(height: 8),
+          if (names.isEmpty) const Text('Personne pour le moment.', style: TextStyle(fontSize: 13)),
+          for (final n in names)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(radius: 15, backgroundColor: kNavy, child: Text(n[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 12))),
+              title: Text(n),
+            ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) {
+          final code = appState.referralCode;
+          final link = 'https://offimo.app/r/$code'; // TODO : remplacer par votre vrai domaine / lien profond
+          final g1 = [for (final m in appState.network) if (m.gen == 1) m.username];
+          final g2 = [for (final m in appState.network) if (m.gen == 2) m.username];
+          return RefreshIndicator(
+            onRefresh: appState.refresh,
+            child: Page2(children: [
+              Panel(
+                color: kNavy,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Votre code de parrainage', style: TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 8),
+                  SelectableText(code, style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 28, letterSpacing: 2)),
+                  const SizedBox(height: 4),
+                  Text(link, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Expanded(child: PButton('Copier le code', () => copyText(context, code), icon: Icons.copy_rounded, outlined: true, dark: true)),
+                    const SizedBox(width: 10),
+                    Expanded(child: PButton('Copier le lien', () => copyText(context, link), icon: Icons.link_rounded)),
+                  ]),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              const Banner2('Vos amis saisissent ce code à l’inscription. Les commissions sont calculées par le serveur et créditées au solde Bonus.'),
+              const SizedBox(height: 14),
+              _gen('Génération 1', 'Personnes parrainées directement par vous', g1),
+              const SizedBox(height: 12),
+              _gen('Génération 2', 'Personnes parrainées par vos filleuls', g2),
+            ]),
+          );
+        },
+      );
+}
+
+// ───────────────────────── Plus ─────────────────────────
+
+class MoreTab extends StatelessWidget {
+  const MoreTab({super.key});
+  Widget _t(BuildContext c, IconData i, String t, Widget p) => ListTile(
+        leading: Icon(i, color: kNavy),
+        title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700)),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => go(c, p),
+      );
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Column(children: [
+            _t(context, Icons.notifications_none_rounded, 'Notifications', const NotificationsScreen()),
+            _t(context, Icons.support_agent_rounded, 'Assistance', const SupportScreen()),
+            ListTile(
+              leading: const Icon(Icons.logout_rounded, color: kErr),
+              title: const Text('Se déconnecter', style: TextStyle(fontWeight: FontWeight.w700, color: kErr)),
+              onTap: () async {
+                await appState.signOut();
+                if (context.mounted) Navigator.pushAndRemoveUntil(context, fadeRoute(const LoginScreen()), (_) => false);
+              },
+            ),
+          ]),
+        ),
+      ]);
+}
+
+class NotificationsScreen extends StatelessWidget {
+  const NotificationsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Notifications')),
+        body: ListenableBuilder(
+          listenable: appState,
+          builder: (_, __) => Page2(children: [
+            if (appState.notifs.isEmpty)
+              const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('Rien de nouveau pour le moment.'))),
+            for (final n in appState.notifs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Panel(child: Row(children: [
+                  const Icon(Icons.circle, size: 9, color: kGold),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(n)),
+                ])),
+              ),
+          ]),
+        ),
+      );
+}
+
+class SupportScreen extends StatefulWidget {
+  const SupportScreen({super.key});
+  @override
+  State<SupportScreen> createState() => _SupportState();
+}
+
+class _SupportState extends State<SupportScreen> {
+  final _m = TextEditingController();
+  @override
+  void dispose() {
+    _m.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Assistance')),
+        body: Page2(children: [
+          const ExpansionTile(title: Text('Comment fonctionne le retrait ?'), children: [
+            Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('Seul le solde des gains est retirable. La demande est vérifiée puis traitée par notre équipe.')),
+          ]),
+          const ExpansionTile(title: Text('Comment parrainer un ami ?'), children: [
+            Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('Partagez votre lien personnel depuis l’onglet Réseau.')),
+          ]),
+          const SizedBox(height: 14),
+          TextField(controller: _m, minLines: 4, maxLines: 6, decoration: const InputDecoration(labelText: 'Votre message')),
+          const SizedBox(height: 14),
+          PButton('Envoyer', () {
+            if (_m.text.trim().length < 10) {
+              showMsg(context, 'Décrivez votre demande en au moins 10 caractères.', error: true);
+              return;
+            }
+            // TODO : envoyer au service d'assistance via le backend.
+            _m.clear();
+            showMsg(context, 'Message envoyé. Nous vous répondrons rapidement.');
+          }),
+        ]),
+      );
+}
