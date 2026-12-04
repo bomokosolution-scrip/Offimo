@@ -5,3 +5,6 @@ verify_jwt = false   # appelée par Afrisend : protégée par signature HMAC
 
 [functions.login]
 verify_jwt = false   # appelée avant connexion
+
+[functions.game]
+verify_jwt = true

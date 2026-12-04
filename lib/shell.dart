@@ -1,10 +1,13 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'auth.dart';
 import 'core.dart';
 import 'games.dart';
+import 'online.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -15,16 +18,19 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _i = 0;
   final _key = GlobalKey<ScaffoldState>();
+  Timer? _beat;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     appState.refresh();
+    _beat = Timer.periodic(const Duration(seconds: 60), (_) => appState.refresh());
   }
 
   @override
   void dispose() {
+    _beat?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -296,12 +302,13 @@ class Dashboard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _BalanceCard(onDeposit: () => go(context, const MoneyScreen(deposit: true))),
+          if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
           const SizedBox(height: 14),
           _BoardCard(onPlay: () => go(context, const _Framed('Jeux', GamesHub()))),
           const SizedBox(height: 12),
           Row(children: [
             _gold('Jouer avec un ami', Icons.people_alt_rounded,
-                () => go(context, const _Framed('Amis', FriendsTab()))),
+                () => go(context, const FriendsScreen())),
             const SizedBox(width: 10),
             _gold('Tournois', Icons.emoji_events_rounded, () => go(context, const TournamentsScreen())),
           ]),
@@ -313,6 +320,53 @@ class Dashboard extends StatelessWidget {
             const SizedBox(width: 10),
             _quick(context, Icons.receipt_long_rounded, 'Finance', 'Privé, que vous', const _Framed('Finance', WalletTab())),
           ]),
+        ]),
+      );
+}
+
+class _ActivationCard extends StatefulWidget {
+  const _ActivationCard();
+  @override
+  State<_ActivationCard> createState() => _ActivationState();
+}
+
+class _ActivationState extends State<_ActivationCard> {
+  bool _busy = false;
+  Future<void> _go() async {
+    final fee = appState.activationFee;
+    if (appState.deposit < fee) {
+      go(context, const MoneyScreen(deposit: true));
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Activer mon profil'),
+        content: Text('${usd(fee)} seront prélevés sur votre dépôt. Vous recevez 3 \$ de bonus et votre lien d’affiliation devient actif (7 \$ / 2 \$ / 1 \$ par activation de vos filleuls).'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Activer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    final err = await appState.activate();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showMsg(context, err ?? 'Profil activé ! Bonus de 3 \$ crédité.', error: err != null);
+  }
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        color: kGold.withValues(alpha: .14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Activez votre profil', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          const SizedBox(height: 4),
+          Text('Activation : ${usd(appState.activationFee)} → bonus de 3 \$ et gains d’affiliation sur 3 générations (7 \$ · 2 \$ · 1 \$ par activation).',
+              style: const TextStyle(fontSize: 12.5, height: 1.35)),
+          const SizedBox(height: 10),
+          PButton(appState.deposit >= appState.activationFee ? 'Activer maintenant' : 'Déposer ${usd(appState.activationFee)}', _go, loading: _busy),
         ]),
       );
 }
@@ -422,11 +476,12 @@ class _BoardPainter extends CustomPainter {
     final ox = (s.width - side) / 2, oy = (s.height - side) / 2;
     final q = side / 10;
     canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF3B2A1A));
+    final bt = kBoards[appState.boardTheme % kBoards.length];
     for (var r = 0; r < 10; r++) {
       for (var c = 0; c < 10; c++) {
         final dark = (r + c) % 2 == 1;
         final rect = Rect.fromLTWH(ox + c * q, oy + r * q, q, q);
-        canvas.drawRect(rect, Paint()..color = dark ? const Color(0xFF8B5A2B) : const Color(0xFFF1DFC0));
+        canvas.drawRect(rect, Paint()..color = dark ? bt.dark : bt.light);
         if (dark && (r < 4 || r > 5)) {
           final col = r < 4 ? const Color(0xFF1B1B1B) : const Color(0xFFF8F4EC);
           final ctr = rect.center;
@@ -446,45 +501,6 @@ class _BoardPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter old) => false;
-}
-
-class FriendsTab extends StatelessWidget {
-  const FriendsTab({super.key});
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: appState,
-        builder: (_, __) {
-          final mine = appState.network.where((m) => m.gen == 1).toList();
-          return Page2(children: [
-            const Text('Jouer avec un ami', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            if (mine.isEmpty)
-              const Banner2('Vos amis apparaissent ici dès qu’ils s’inscrivent avec votre code de parrainage.'),
-            for (final m in mine)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Panel(
-                  child: Row(children: [
-                    CircleAvatar(
-                        backgroundColor: kNavy,
-                        child: Text(m.username.isEmpty ? '?' : m.username[0].toUpperCase(),
-                            style: const TextStyle(color: Colors.white))),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(m.username, style: const TextStyle(fontWeight: FontWeight.w800))),
-                    FilledButton(
-                      onPressed: () => go(context, const CheckersScreen()),
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
-                      child: const Text('Jouer'),
-                    ),
-                  ]),
-                ),
-              ),
-            const SizedBox(height: 8),
-            PButton('Inviter un ami', () => copyText(context, 'Rejoins-moi sur OFFIMO avec mon code : ${appState.referralCode}'),
-                icon: Icons.share_rounded),
-          ]);
-        },
-      );
 }
 
 class ProfileTab extends StatelessWidget {
@@ -509,8 +525,43 @@ class ProfileTab extends StatelessWidget {
               _row('Solde total', usd(appState.total)),
               _row('Code de parrainage', appState.referralCode),
               _row('Filleuls', '${appState.network.length}'),
+              _row('Profil activé', appState.activated ? 'Oui ✓' : 'Non'),
             ]),
           ),
+          const SizedBox(height: 10),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+              title: const Text('Afficher les montants en Francs Congolais', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              subtitle: Text('Taux : 1 \$ = ${appState.fcRate.round()} FC', style: const TextStyle(fontSize: 12)),
+              value: appState.showFc,
+              onChanged: appState.setShowFc,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Modèle de plateau', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, children: [
+                for (var i = 0; i < kBoards.length; i++)
+                  ChoiceChip(label: Text(kBoards[i].name), selected: appState.boardTheme == i, onSelected: (_) => appState.setBoard(i)),
+              ]),
+            ]),
+          ),
+          if (appState.isAdmin) ...[
+            const SizedBox(height: 10),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: ListTile(
+                leading: const Icon(Icons.admin_panel_settings_rounded, color: kNavy),
+                title: const Text('Administration : retraits', style: TextStyle(fontWeight: FontWeight.w700)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => go(context, const AdminScreen()),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           const MoreTab(),
         ]),
@@ -569,8 +620,8 @@ class _WalletTabState extends State<WalletTab> {
 }
 
 class MoneyScreen extends StatefulWidget {
-  const MoneyScreen({super.key, required this.deposit});
-  final bool deposit;
+  const MoneyScreen({super.key, required this.deposit, this.affiliation = false});
+  final bool deposit, affiliation;
   @override
   State<MoneyScreen> createState() => _MoneyState();
 }
@@ -579,6 +630,7 @@ class _MoneyState extends State<MoneyScreen> {
   final _form = GlobalKey<FormState>();
   final _a = TextEditingController(), _phone = TextEditingController();
   String _m = 'Orange Money';
+  late String _src = widget.affiliation ? 'affiliation' : 'jeu';
   bool _busy = false;
 
   @override
@@ -609,7 +661,7 @@ class _MoneyState extends State<MoneyScreen> {
       }
       return;
     }
-    final err = await appState.withdraw(v, _m, _phone.text.trim());
+    final err = await appState.withdraw(v, _m, _phone.text.trim(), source: _src);
     if (!mounted) return;
     setState(() => _busy = false);
     if (err != null) {
@@ -629,8 +681,20 @@ class _MoneyState extends State<MoneyScreen> {
         Banner2(Backend.enabled ? (d ? 'Vous serez redirigé vers la page de paiement sécurisée. Le solde est crédité après confirmation.' : 'Les retraits sont vérifiés avant d’être versés.') : 'Mode démonstration : aucun paiement réel n’est effectué.'),
         const SizedBox(height: 18),
         if (!d) ...[
-          Text('Disponible au retrait : ${usd(appState.winnings)} (solde des gains)',
-              style: TextStyle(color: Colors.blueGrey.shade700)),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'jeu', label: Text('Argent de jeu')),
+              ButtonSegment(value: 'affiliation', label: Text('Affiliation')),
+            ],
+            selected: {_src},
+            onSelectionChanged: (v) => setState(() => _src = v.first),
+          ),
+          const SizedBox(height: 10),
+          Text(
+              _src == 'affiliation'
+                  ? 'Solde d’affiliation : ${usd(appState.bonus)} · retrait minimum ${usd(15)}.'
+                  : 'Solde de jeu : ${usd(appState.winnings + appState.deposit)} · retrait possible après avoir participé à un duel ou à un tournoi${appState.hasPlayed ? ' (c’est le cas ✓)' : ''}.',
+              style: TextStyle(color: Colors.blueGrey.shade700, height: 1.35)),
           const SizedBox(height: 12),
         ],
         Form(
@@ -705,6 +769,7 @@ class AffiliateTab extends StatelessWidget {
           final link = 'https://offimo.app/r/$code'; // TODO : remplacer par votre vrai domaine / lien profond
           final g1 = [for (final m in appState.network) if (m.gen == 1) m.username];
           final g2 = [for (final m in appState.network) if (m.gen == 2) m.username];
+          final g3 = [for (final m in appState.network) if (m.gen == 3) m.username];
           return RefreshIndicator(
             onRefresh: appState.refresh,
             child: Page2(children: [
@@ -725,11 +790,36 @@ class AffiliateTab extends StatelessWidget {
                 ]),
               ),
               const SizedBox(height: 14),
-              const Banner2('Vos amis saisissent ce code à l’inscription. Les commissions sont calculées par le serveur et créditées au solde Bonus.'),
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text('Solde d’affiliation : ${usd(appState.bonus)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                    TextButton(onPressed: () => go(context, const MoneyScreen(deposit: false, affiliation: true)), child: const Text('Retirer')),
+                  ]),
+                  const SizedBox(height: 4),
+                  const Text(
+                      'Par activation (15 \$) : 3 \$ pour le filleul, 7 \$ pour vous (génération 1), 2 \$ (génération 2), 1 \$ (génération 3). Les gains sont versés automatiquement quand votre profil est activé. Retrait minimum : 15 \$.',
+                      style: TextStyle(fontSize: 12.5, height: 1.4)),
+                ]),
+              ),
+              if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
+              const SizedBox(height: 12),
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Invitations directes : ${appState.invites}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  const SizedBox(height: 4),
+                  Text(
+                      'Paliers : 16 = affiliation débloquée sans payer, 5 % de profit sur les gains de vos invités et 1 tournoi sans miser · 32 = 2 tournois · 64 = 4 tournois · 128 = 10 % de profit et 8 tournois.\n'
+                      'Votre profit actuel : ${(appState.giftPct * 100).round()} % · Tournois sans miser disponibles : ${appState.credits}',
+                      style: const TextStyle(fontSize: 12.5, height: 1.4)),
+                ]),
+              ),
               const SizedBox(height: 14),
               _gen('Génération 1', 'Personnes parrainées directement par vous', g1),
               const SizedBox(height: 12),
               _gen('Génération 2', 'Personnes parrainées par vos filleuls', g2),
+              const SizedBox(height: 12),
+              _gen('Génération 3', 'Personnes parrainées par vos filleuls de génération 2', g3),
             ]),
           );
         },

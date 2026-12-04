@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'state.dart';
+
 export 'state.dart';
 
 const kNavy = Color(0xFF17233D);
@@ -11,7 +13,13 @@ const kIvory = Color(0xFFF7F5F0);
 const kLine = Color(0xFFE5E1D8);
 const kErr = Color(0xFFB3402F);
 
-String usd(double v) => '\$${v.toStringAsFixed(2)}';
+String usd(double v) {
+  if (appState.showFc) {
+    final n = (v * appState.fcRate).round().toString();
+    return '${n.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} FC';
+  }
+  return '\$${v.toStringAsFixed(2)}';
+}
 
 ThemeData buildTheme({bool webFonts = true}) {
   OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(
@@ -315,3 +323,17 @@ Future<void> copyText(BuildContext c, String t) async {
   await Clipboard.setData(ClipboardData(text: t));
   if (c.mounted) showMsg(c, 'Copié dans le presse-papiers.');
 }
+
+/// Modèles de plateau (chacun choisit le sien avant de jouer).
+class BoardTheme {
+  const BoardTheme(this.name, this.dark, this.light);
+  final String name;
+  final Color dark, light;
+}
+
+const kBoards = [
+  BoardTheme('Classique', Color(0xFF8B5A2B), Color(0xFFF1DFC0)),
+  BoardTheme('Ébène', Color(0xFF3E3E3E), Color(0xFFD9D9D9)),
+  BoardTheme('Vert', Color(0xFF2E7D4F), Color(0xFFE8F3E3)),
+  BoardTheme('Bleu', Color(0xFF2F5D9E), Color(0xFFDCE8F7)),
+];

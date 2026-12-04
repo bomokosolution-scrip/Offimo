@@ -20,13 +20,14 @@ function base() {
 
 async function token(): Promise<string> {
   if (cached && cached.exp > Date.now()) return cached.token;
+  if (!Deno.env.get('AFFRISEND_PUBLIC_KEY')) throw new Error('SECRET_MANQUANT: AFFRISEND_PUBLIC_KEY');
   const r = await fetch(`${base()}/access-token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ public_key: Deno.env.get('AFFRISEND_PUBLIC_KEY') }),
   });
   const d = await r.json();
-  if (!r.ok || !d.token) throw new Error('Authentification Afrisend refusée');
+  if (!r.ok || !d.token) throw new Error(`AFFRISEND_TOKEN ${r.status}: ${JSON.stringify(d).slice(0, 200)}`);
   cached = { token: d.token, exp: Date.now() + 25 * 60 * 1000 }; // jeton valable ~30 min
   return d.token;
 }
@@ -72,6 +73,9 @@ Deno.serve(async (req) => {
     return json({ payment_url: d.payment_url });
   } catch (e) {
     console.error(e);
-    return json({ error: 'Erreur inattendue, réessayez.' }, 500);
+    const m = e instanceof Error ? e.message : JSON.stringify(e);
+    if (m.startsWith('SECRET_MANQUANT')) return json({ error: `Configuration serveur incomplète (${m.split(': ')[1]}).` }, 500);
+    if (m.startsWith('AFFRISEND_TOKEN')) return json({ error: 'Afrisend a refusé la clé API (vérifiez AFFRISEND_PUBLIC_KEY et le mode sandbox/live).' }, 502);
+    return json({ error: `Erreur serveur : ${m.slice(0, 160)}` }, 500);
   }
 });

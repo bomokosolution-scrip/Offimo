@@ -75,12 +75,27 @@ class AppState extends ChangeNotifier {
   List<String> notifs = [];
   List<Member> network = [];
   double get total => deposit + winnings + bonus;
+  bool activated = false, hasPlayed = false, isAdmin = false, showFc = false, unlocked = false;
+  int invites = 0, credits = 0, boardTheme = 0;
+  double giftPct = 0;
+  double fcRate = 2800, activationFee = 15;
+
+  void setBoard(int i) {
+    boardTheme = i;
+    notifyListeners();
+  }
+
+  void setShowFc(bool v) {
+    showFc = v;
+    notifyListeners();
+  }
 
   void _seedDemo() {
     deposit = 50;
     winnings = 120;
     bonus = 15;
     referralCode = 'demo';
+    hasPlayed = true;
     final n = DateTime.now();
     txs = [
       Tx('Bonus affiliation G1', 15, n.subtract(const Duration(hours: 9)), 'Bonus'),
@@ -114,6 +129,17 @@ class AppState extends ChangeNotifier {
       txs = [for (final r in t) Tx(r['label'] as String, _d(r['amount']), DateTime.parse(r['created_at'] as String).toLocal(), r['kind'] as String)];
       notifs = [for (final r in n) r['body'] as String];
       network = [for (final r in (net as List)) Member(r['gen'] as int, r['username'] as String)];
+      final st = await c.rpc('my_status') as Map;
+      activated = st['activated'] == true;
+      hasPlayed = st['has_played'] == true;
+      isAdmin = st['is_admin'] == true;
+      unlocked = st['unlocked'] == true;
+      invites = _d(st['invites']).round();
+      credits = _d(st['credits']).round();
+      giftPct = _d(st['pct']);
+      fcRate = _d(st['fc_per_usd']) > 0 ? _d(st['fc_per_usd']) : 2800;
+      activationFee = _d(st['activation_fee']) > 0 ? _d(st['activation_fee']) : 15;
+      await c.rpc('touch');
       notifyListeners();
     } catch (e) {
       debugPrint('refresh: $e');
@@ -176,6 +202,8 @@ class AppState extends ChangeNotifier {
     username = 'joueur';
     if (live) {
       deposit = winnings = bonus = 0;
+      activated = hasPlayed = isAdmin = unlocked = false;
+      invites = credits = 0;
       txs = [];
       notifs = [];
       network = [];
@@ -202,17 +230,43 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<String?> withdraw(double a, String method, String account) async {
+  Future<String?> activate() async {
     if (!live) {
-      if (a < 5) return 'Le retrait minimum est de ${usd(5)}.';
-      if (a > winnings) return 'Solde des gains insuffisant (${usd(winnings)} disponibles).';
-      winnings -= a;
+      if (deposit < activationFee) return 'Déposez d’abord ${usd(activationFee)} pour activer votre profil.';
+      deposit -= activationFee;
+      bonus += 3;
+      activated = true;
+      unlocked = true;
+      notifyListeners();
+      return null;
+    }
+    try {
+      await Backend.c.rpc('activate_profile');
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+
+  Future<String?> withdraw(double a, String method, String account, {String source = 'jeu'}) async {
+    if (!live) {
+      if (source == 'affiliation') {
+        if (a < 15) return 'Le retrait minimum d’affiliation est de ${usd(15)}.';
+        if (a > bonus) return 'Solde d’affiliation insuffisant.';
+        bonus -= a;
+      } else {
+        if (a < 5) return 'Le retrait minimum est de ${usd(5)}.';
+        if (!hasPlayed) return 'Participez d’abord à un duel ou à un tournoi.';
+        if (a > winnings + deposit) return 'Solde de jeu insuffisant.';
+        winnings -= a;
+      }
       txs.insert(0, Tx('Retrait (démo)', -a, DateTime.now(), 'Retrait'));
       notifyListeners();
       return null;
     }
     try {
-      await Backend.c.rpc('request_withdrawal', params: {'p_amount': a, 'p_method': method, 'p_account': account});
+      await Backend.c.rpc('request_withdrawal', params: {'p_amount': a, 'p_method': method, 'p_account': account, 'p_source': source});
       await refresh();
       return null;
     } catch (e) {

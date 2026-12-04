@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'core.dart';
+import 'online.dart';
 
 class GamesHub extends StatelessWidget {
   const GamesHub({super.key});
@@ -36,10 +37,10 @@ class GamesHub extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Page2(children: [
-        _card(context, Icons.grid_on_rounded, kNavy, 'Jeu de dames 10×10', 'Partie rapide contre un adversaire', const CheckersScreen()),
-        _card(context, Icons.casino_rounded, const Color(0xFFC0392B), 'Ludo', 'Dés, pions et parties à 4 joueurs', const LudoScreen()),
-        _card(context, Icons.emoji_events_rounded, kGold, 'Tournois', 'Inscriptions, qualifications, finales', const TournamentsScreen()),
-        _card(context, Icons.forum_rounded, const Color(0xFF2A9D8F), 'Chat des joueurs', 'Discutez avec la communauté', const ChatScreen()),
+        _card(context, Icons.people_alt_rounded, const Color(0xFF059669), 'Jouer avec un ami', 'En ligne, avec chat et pari (dames ou ludo)', const FriendsScreen()),
+        _card(context, Icons.emoji_events_rounded, kGold, 'Tournois', 'Dames (6 tournois) et Ludo (3 tournois), gratuits ou payants', const TournamentsScreen()),
+        _card(context, Icons.grid_on_rounded, kNavy, 'Dames : entraînement', 'Partie gratuite contre le robot', const CheckersScreen()),
+        _card(context, Icons.casino_rounded, const Color(0xFFC0392B), 'Ludo : entraînement', 'Partie gratuite contre le robot', const LudoScreen()),
       ]);
 }
 
@@ -368,66 +369,6 @@ class _LudoState extends State<LudoScreen> {
 }
 
 // ───────────────────────── Tournois ─────────────────────────
-
-class TournamentsScreen extends StatefulWidget {
-  const TournamentsScreen({super.key});
-  @override
-  State<TournamentsScreen> createState() => _TournamentsState();
-}
-
-class _TournamentsState extends State<TournamentsScreen> {
-  static const _stages = ['Inscriptions', 'Qualifications', 'Finale'];
-  final _items = [
-    ['Tournoi Dames du week-end', 'Dames 10×10', '32', '0'],
-    ['Coupe Ludo OFFIMO', 'Ludo', '16', '1'],
-    ['Grande finale mensuelle', 'Dames 10×10', '8', '2'],
-  ];
-  final _joined = <int>{};
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tournois')),
-        body: Page2(children: [
-          for (var i = 0; i < _items.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Panel(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_items[i][0], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                  Text('${_items[i][1]} · ${_items[i][2]} places', style: TextStyle(fontSize: 12.5, color: Colors.blueGrey.shade600)),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    for (var s = 0; s < 3; s++)
-                      Expanded(
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 6),
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: s <= int.parse(_items[i][3]) ? kNavy : kLine,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(_stages[s], style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: s <= int.parse(_items[i][3]) ? Colors.white : Colors.black54)),
-                        ),
-                      ),
-                  ]),
-                  const SizedBox(height: 12),
-                  PButton(
-                    _joined.contains(i) ? 'Inscrit ✓' : (_items[i][3] == '0' ? 'S’inscrire' : 'Inscriptions closes'),
-                    _items[i][3] == '0' && !_joined.contains(i)
-                        ? () {
-                            setState(() => _joined.add(i));
-                            showMsg(context, 'Inscription enregistrée.');
-                          }
-                        : null,
-                    outlined: true,
-                  ),
-                ]),
-              ),
-            ),
-        ]),
-      );
-}
 
 // ───────────────────────── Chat ─────────────────────────
 
