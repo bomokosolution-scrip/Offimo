@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 
 import 'auth.dart';
 import 'core.dart';
+import 'push.dart';
 import 'shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Backend.init();
+  await Push.init();
   runApp(const OffimoApp());
 }
 

@@ -8,6 +8,7 @@ import 'auth.dart';
 import 'core.dart';
 import 'games.dart';
 import 'online.dart';
+import 'push.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -25,6 +26,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     appState.refresh();
+    Push.register();
     _beat = Timer.periodic(const Duration(seconds: 60), (_) => appState.refresh());
   }
 

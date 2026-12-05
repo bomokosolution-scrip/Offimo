@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/foundation.dart';
+import 'push.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core.dart';
@@ -198,6 +199,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    if (live) await Push.unregister();
     if (live) await Backend.c.auth.signOut();
     username = 'joueur';
     if (live) {

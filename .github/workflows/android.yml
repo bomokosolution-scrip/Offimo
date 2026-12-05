@@ -27,6 +27,10 @@ jobs:
           f=android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' "$f" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$f"
           grep -n 'INTERNET' "$f"
+      - name: Autoriser les notifications (Android 13+)
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          grep -q 'POST_NOTIFICATIONS' "$f" || sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' "$f"
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
