@@ -49,7 +49,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       accent: Color(0xFFD9A441),
     ),
     _OnboardingSlide(
-      eyebrow: 'UN ESPACE QUI VOUS RESSEMBLE',
+      eyebrow: 'UN ESPACE QUI VOUS RASSEMBLE',
       title: 'Votre activité,\nclaire et organisée.',
       body: 'Gérez votre profil, consultez votre historique et gardez votre espace OFFIMO à portée de main.',
       icon: Icons.account_balance_wallet_rounded,
@@ -136,7 +136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('Réfléchis. Ose. Gagne.',
+              Text('Travail - Réflexion - Choix',
                 style: TextStyle(color: const Color(0xFF9B7A3B).withValues(alpha: .9),
                   fontWeight: FontWeight.w700, letterSpacing: 1.1, fontSize: 12)),
             ],
@@ -161,21 +161,26 @@ class _OnboardingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    final s = (constraints.maxHeight * .36 / 250).clamp(.55, 1.0).toDouble();
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+      child: Center(
+       child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+         width: constraints.maxWidth,
+         child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(height: constraints.maxHeight * .025),
           Container(
-            width: 250, height: 250,
+            width: 250 * s, height: 250 * s,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(colors: [
                 slide.accent.withValues(alpha: .18), slide.accent.withValues(alpha: .035), Colors.transparent
               ]),
             ),
-            child: Stack(alignment: Alignment.center, children: [
+            child: Transform.scale(scale: s, child: SizedBox(width: 250, height: 250, child: Stack(alignment: Alignment.center, children: [
               Container(width: 188, height: 188,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -201,9 +206,9 @@ class _OnboardingPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(15),
                     boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12)]),
                   child: Icon(Icons.check_rounded, color: slide.accent, size: 24))),
-            ]),
+            ]))),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Text(slide.eyebrow, textAlign: TextAlign.center,
             style: TextStyle(color: slide.accent, fontSize: 11,
               letterSpacing: 1.8, fontWeight: FontWeight.w800)),
@@ -218,8 +223,10 @@ class _OnboardingPage extends StatelessWidget {
               style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 15,
                 height: 1.65, fontWeight: FontWeight.w500)),
           ),
-          const SizedBox(height: 18),
         ],
+         ),
+        ),
+       ),
       ),
     );
   });
@@ -249,7 +256,7 @@ class WelcomeScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   SizedBox(width: double.infinity, child: PButton('Créer un compte', () => go(context, const SignupScreen()), outlined: true)),
                   const SizedBox(height: 24),
-                  const Text('Réfléchis. Ose. Gagne.',
+                  const Text('Travail - Réflexion - Choix',
                       style: TextStyle(color: Color(0xFF9B7A3B), fontWeight: FontWeight.w700, letterSpacing: 1.1)),
                 ]),
               ),
