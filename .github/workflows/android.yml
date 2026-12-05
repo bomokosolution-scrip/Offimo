@@ -32,6 +32,11 @@ jobs:
           f=android/app/src/main/AndroidManifest.xml
           grep -q 'POST_NOTIFICATIONS' "$f" || sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' "$f"
       - run: flutter pub get
+      - name: Icône et nom de l'application
+        run: |
+          dart run flutter_launcher_icons
+          sed -i 's#android:label="[^"]*"#android:label="OFFIMO"#' android/app/src/main/AndroidManifest.xml
+          grep -n 'android:label\|android:icon' android/app/src/main/AndroidManifest.xml
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Build APK + AAB (avec nouvelles tentatives si Maven limite le débit)

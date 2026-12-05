@@ -28,6 +28,14 @@ class Backend {
   static bool get signedIn => _ready && c.auth.currentSession != null;
 }
 
+class Notif {
+  const Notif(this.id, this.body, this.at, this.read);
+  final int id;
+  final String body;
+  final DateTime at;
+  final bool read;
+}
+
 class Tx {
   const Tx(this.label, this.amount, this.date, this.kind);
   final String label, kind; // Dépôt, Retrait, Gain, Bonus, Mise
@@ -73,7 +81,26 @@ class AppState extends ChangeNotifier {
   String username = 'joueur', referralCode = '';
   double deposit = 0, winnings = 0, bonus = 0;
   List<Tx> txs = [];
-  List<String> notifs = [];
+  List<Notif> notifs = [];
+  int get unread => notifs.where((n) => !n.read).length;
+
+  Future<void> markNotifsRead() async {
+    if (!live || unread == 0) return;
+    notifs = [for (final n in notifs) Notif(n.id, n.body, n.at, true)];
+    notifyListeners();
+    try {
+      await Backend.c.rpc('mark_notifications_read');
+    } catch (_) {}
+  }
+
+  Future<void> deleteNotif(int id) async {
+    notifs = notifs.where((n) => n.id != id).toList();
+    notifyListeners();
+    if (!live) return;
+    try {
+      await Backend.c.rpc('delete_my_notification', params: {'p_id': id});
+    } catch (_) {}
+  }
   List<Member> network = [];
   double get total => deposit + winnings + bonus;
   bool activated = false, hasPlayed = false, isAdmin = false, showFc = false, unlocked = false;
@@ -104,7 +131,7 @@ class AppState extends ChangeNotifier {
       Tx('Gain – Dames', 70, n.subtract(const Duration(days: 2)), 'Gain'),
       Tx('Dépôt Mobile Money', 50, n.subtract(const Duration(days: 3)), 'Dépôt'),
     ];
-    notifs = ['Bienvenue sur OFFIMO ! (mode démonstration)'];
+    notifs = [Notif(0, 'Bienvenue sur OFFIMO ! (mode démonstration)', DateTime.now(), false)];
     network = const [
       Member(1, 'amani'), Member(1, 'grace_k'), Member(1, 'jonathan'),
       Member(2, 'esther'), Member(2, 'patrick'), Member(2, 'ruth'),
@@ -128,7 +155,7 @@ class AppState extends ChangeNotifier {
       winnings = _d(w['winnings_balance']);
       bonus = _d(w['bonus_balance']);
       txs = [for (final r in t) Tx(r['label'] as String, _d(r['amount']), DateTime.parse(r['created_at'] as String).toLocal(), r['kind'] as String)];
-      notifs = [for (final r in n) r['body'] as String];
+      notifs = [for (final r in n) Notif((r['id'] as num).toInt(), r['body'] as String, DateTime.parse(r['created_at'] as String).toLocal(), r['read'] == true)];
       network = [for (final r in (net as List)) Member(r['gen'] as int, r['username'] as String)];
       final st = await c.rpc('my_status') as Map;
       activated = st['activated'] == true;

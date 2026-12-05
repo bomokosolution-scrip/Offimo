@@ -247,12 +247,19 @@ async function userModal(id,name,u){
    <p class="mut">${h(u.email)} · ${h(u.phone||'sans téléphone')} · parrain : ${h(u.referrer||'—')} · inscrit le ${dt(u.created_at)}</p>
    <div class="grid" style="margin-bottom:12px">${card('Dépôt',usd(u.deposit))}${card('Gains',usd(u.winnings))}${card('Bonus',usd(u.bonus))}</div>
    <div class="row"><button class="btn sm ${u.blocked?'ok':'err'}" id="bl">${u.blocked?'Débloquer':'Bloquer'} le compte</button>
-   ${ME.role==='super'?'<button class="btn sm alt" id="adj">Ajuster un solde</button>':''}<button class="btn sm alt" onclick="closeModal()">Fermer</button></div>
+   ${ME.role==='super'?'<button class="btn sm alt" id="adj">Ajuster un solde</button><button class="btn sm alt" id="edu">Modifier</button><button class="btn sm err" id="del">Supprimer</button>':''}<button class="btn sm alt" onclick="closeModal()">Fermer</button></div>
    <b>Filleuls directs (${d.network.length})</b><div class="mut">${d.network.map(n=>h(n.username)+(n.activated?' ✓':'')).join(', ')||'—'}</div>
    <b style="display:block;margin-top:10px">Retraits</b><div class="mut">${d.withdrawals.map(w=>usd(w.amount)+' '+h(w.status)+' ('+h(w.source)+')').join(' · ')||'—'}</div>
    <b style="display:block;margin-top:10px">Dernières opérations</b><div class="wrap"><table>${d.tx.map(t=>`<tr><td>${dt(t.created_at)}</td><td>${h(t.kind)}</td><td>${h(t.label)}</td><td><b>${usd(t.amount)}</b></td></tr>`).join('')}</table></div>`);
   $('#bl').onclick=async()=>{const r=prompt('Motif du '+(u.blocked?'déblocage':'blocage')+' :');if(!r)return;
     if(await act('admin_set_blocked',{p_id:id,p_blocked:!u.blocked,p_reason:r})){closeModal();pUsers()}};
+  if($('#edu'))$('#edu').onclick=()=>{modal(`<h3>Modifier ${h(name)}</h3><div class="f">
+    <div><label>Nom d’utilisateur</label><input id="eun" value="${h(name)}"></div>
+    <div><label>Téléphone</label><input id="eup" value="${h(u.phone||'')}"></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="eug">Enregistrer</button><button class="btn alt" onclick="closeModal()">Annuler</button></div>`);
+    $('#eug').onclick=async()=>{if(await act('admin_update_user',{p_id:id,p_username:$('#eun').value,p_phone:$('#eup').value},'Joueur modifié.')){closeModal();pUsers()}}};
+  if($('#del'))$('#del').onclick=async()=>{const r=prompt('SUPPRIMER définitivement '+name+' ? Le solde doit être à 0. Motif :');if(!r)return;
+    if(await act('admin_delete_user',{p_id:id,p_reason:r},'Compte supprimé.')){closeModal();pUsers()}};
   if($('#adj'))$('#adj').onclick=()=>{modal(`<h3>Ajuster le solde de ${h(name)}</h3><div class="f">
     <div><label>Portefeuille</label><select id="aw"><option value="deposit">Dépôt</option><option value="winnings">Gains</option><option value="bonus">Bonus / affiliation</option></select></div>
     <div><label>Montant en $ (négatif = retrait)</label><input id="aa" type="number" step="0.01"></div>
@@ -265,7 +272,7 @@ async function pTour(){
   $('#view').innerHTML=(su?'<div class="row"><button class="btn" id="tnew">+ Nouveau tournoi</button></div>':'')+`<div class="wrap"><table><tr><th>Tournoi</th><th>Places</th><th>Mise</th><th>Prix</th><th>Inscrits</th><th>Statut</th><th></th></tr>`+
   r.map(t=>`<tr><td><b>${h(t.name)}</b><div class="mut">${t.free?'gratuit':'payant'} · ${t.round_hours} h entre les tours</div></td><td>${t.slots}</td><td>${t.free?'—':fc(t.fee_fc)+'<div class="mut">'+usd(t.fee_fc/RATE)+'</div>'}</td>
    <td>${t.payouts_fc.map((p,i)=>(i+1)+'. '+fc(p)).join('<br>')}</td><td>${t.entered}</td><td><span class="pill ${t.status==='running'?'warn':'ok'}">${h(t.status)}</span></td>
-   <td>${t.free&&t.status==='open'?`<button class="btn sm" data-l="${t.id}">Lancer</button> `:''}${su&&t.status==='open'&&!t.entered?`<button class="btn sm alt" data-e="${t.id}">Modifier</button>`:''}</td></tr>`).join('')+'</table></div>';
+   <td>${t.free&&t.status==='open'?`<button class="btn sm" data-l="${t.id}">Lancer</button> `:''}${su&&t.status==='open'&&!t.entered?`<button class="btn sm alt" data-e="${t.id}">Modifier</button> <button class="btn sm err" data-d="${t.id}">Supprimer</button>`:''}</td></tr>`).join('')+'</table></div>';
   $('#view').querySelectorAll('[data-l]').forEach(b=>b.onclick=async()=>{if(confirm('Lancer ce tournoi gratuit maintenant ?')&&await act('admin_launch_free',{p_id:b.dataset.l}))pTour()});
   const form=t=>{t=t||{kind:'dames',name:'',slots:8,fee_fc:2500,payouts_fc:[10000],free:false,round_hours:6};
    modal(`<h3>${t.id?'Modifier':'Nouveau'} tournoi</h3><div class="f">
@@ -279,6 +286,7 @@ async function pTour(){
    <div class="row" style="margin-top:12px"><button class="btn" id="tgo">Enregistrer</button><button class="btn alt" onclick="closeModal()">Annuler</button></div>`);
    $('#tgo').onclick=async()=>{if(await act('admin_save_tournament',{p_id:t.id||null,p_kind:$('#tk').value,p_series:$('#tn').value,p_slots:+$('#ts').value,p_fee_fc:+$('#tf').value,
      p_payouts:$('#tp').value.split(',').map(x=>parseInt(x.trim())).filter(x=>x>0),p_free:$('#tg').checked,p_round_hours:+$('#th').value})){closeModal();pTour()}}};
+  $('#view').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('Supprimer ce tournoi ?')&&await act('admin_delete_tournament',{p_id:b.dataset.d},'Tournoi supprimé.'))pTour()});
   if($('#tnew'))$('#tnew').onclick=()=>form();
   $('#view').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>form(r.find(x=>x.id===b.dataset.e)));
 }

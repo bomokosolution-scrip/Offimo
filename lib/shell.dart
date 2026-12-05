@@ -78,8 +78,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             builder: (_, __) => IconButton(
               tooltip: 'Notifications',
               icon: Badge(
-                  isLabelVisible: appState.notifs.isNotEmpty,
-                  label: Text('${appState.notifs.length}'),
+                  isLabelVisible: appState.unread > 0,
+                  label: Text('${appState.unread}'),
                   child: const Icon(Icons.notifications_none_rounded)),
               onPressed: () => go(context, const NotificationsScreen()),
             ),
@@ -858,8 +858,51 @@ class MoreTab extends StatelessWidget {
       ]);
 }
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
+  @override
+  State<NotificationsScreen> createState() => _NotificationsState();
+}
+
+class _NotificationsState extends State<NotificationsScreen> {
+  // Les messages non lus à l'ouverture restent mis en évidence pendant la visite.
+  late final Set<int> _fresh = {for (final n in appState.notifs) if (!n.read) n.id};
+
+  @override
+  void initState() {
+    super.initState();
+    appState.markNotifsRead();
+  }
+
+  String _date(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} à ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  void _open(Notif n) {
+    final i = n.body.indexOf(' — ');
+    final title = i > 0 ? n.body.substring(0, i) : 'Notification';
+    final text = i > 0 ? n.body.substring(i + 3) : n.body;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(text),
+          const SizedBox(height: 14),
+          Text(_date(n.at), style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                appState.deleteNotif(n.id);
+              },
+              child: const Text('Supprimer')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fermer')),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Notifications')),
@@ -871,11 +914,21 @@ class NotificationsScreen extends StatelessWidget {
             for (final n in appState.notifs)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Panel(child: Row(children: [
-                  const Icon(Icons.circle, size: 9, color: kGold),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(n)),
-                ])),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _open(n),
+                  child: Panel(
+                      child: Row(children: [
+                    Icon(Icons.circle, size: 9, color: _fresh.contains(n.id) ? kGold : Colors.black26),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Text(n.body,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: _fresh.contains(n.id) ? FontWeight.w700 : FontWeight.w400))),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                  ])),
+                ),
               ),
           ]),
         ),
