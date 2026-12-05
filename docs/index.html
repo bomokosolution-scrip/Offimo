@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>OFFIMO · Administration</title>
+<style>
+:root{--navy:#17233d;--gold:#d9a441;--bg:#f4f3ef;--card:#fff;--line:#e5e1d8;--ok:#059669;--err:#b3402f;--mut:#64748b}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#0f172a}
+button{font:inherit;cursor:pointer}input,select,textarea{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700}.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.btn.ok{background:var(--ok)}.btn.err{background:var(--err)}.btn.sm{padding:5px 10px;font-size:13px}.btn:disabled{opacity:.5}
+#login{max-width:380px;margin:12vh auto;background:#fff;padding:28px;border-radius:18px;border:1px solid var(--line)}
+#login h1{margin:0 0 4px;color:var(--navy)}#login label{display:block;margin:12px 0 4px;font-weight:600;font-size:13px}
+#app{display:none;min-height:100vh}
+aside{position:fixed;inset:0 auto 0 0;width:210px;background:var(--navy);color:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
+aside h2{margin:0 8px 14px;font-size:19px;letter-spacing:.5px}aside h2 small{display:block;font-size:11px;color:#94a3b8;font-weight:400}
+aside a{color:#cbd5e1;padding:9px 12px;border-radius:10px;cursor:pointer;display:flex;justify-content:space-between}
+aside a.on,aside a:hover{background:rgba(255,255,255,.1);color:#fff}aside .me{margin-top:auto;font-size:12px;color:#94a3b8;padding:8px}
+main{margin-left:210px;padding:22px;max-width:1150px}
+h1.t{margin:0 0 16px;font-size:22px;color:var(--navy)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card .k{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}.card .v{font-size:24px;font-weight:800;margin-top:4px}
+.card.gold{background:var(--navy);color:#fff}.card.gold .k{color:#94a3b8}.card.gold .v{color:var(--gold)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top}th{background:#faf9f6;color:var(--mut);font-size:12px;text-transform:uppercase}
+tr.click{cursor:pointer}tr.click:hover{background:#faf6ea}.wrap{overflow-x:auto}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#eef2f7}.pill.ok{background:#dcfce7;color:var(--ok)}.pill.err{background:#fde8e4;color:var(--err)}.pill.warn{background:#fdf3d8;color:#92660b}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}.row>*{flex:0 0 auto}.row input{width:auto;min-width:220px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:11px 18px;border-radius:12px;display:none;z-index:99;max-width:90vw}#toast.e{background:var(--err)}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto;z-index:50}
+.modal>div{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:640px}.modal h3{margin:0 0 10px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f label{font-size:12.5px;font-weight:600;color:var(--mut)}.f .full{grid-column:1/-1}
+.msg{padding:8px 12px;border-radius:12px;margin:6px 0;max-width:80%}.msg.u{background:#eef2f7}.msg.a{background:var(--navy);color:#fff;margin-left:auto}
+.mut{color:var(--mut);font-size:12.5px}
+@media(max-width:760px){aside{position:static;width:auto;flex-direction:row;flex-wrap:wrap;padding:10px}aside h2,aside .me{display:none}main{margin:0;padding:14px}.f{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>OFFIMO</h1><div class="mut">Espace administration — accès réservé</div>
+  <label>Adresse e-mail</label><input id="em" type="email" autocomplete="username">
+  <label>Mot de passe</label><input id="pw" type="password" autocomplete="current-password">
+  <p id="lerr" style="color:var(--err);min-height:20px;margin:10px 0 0"></p>
+  <button class="btn" style="width:100%" id="lgo">Se connecter</button>
+</div>
+<div id="app">
+  <aside id="nav"></aside>
+  <main><h1 class="t" id="title"></h1><div id="view"></div></main>
+</div>
+<div class="modal" id="modal"><div id="mbody"></div></div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://rqirbgfnecjtckdisbss.supabase.co';
+const SB_KEY='sb_publishable_X_zgTawfJqPTThLvAFyl6g_VBPdsWHb';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let ME=null, RATE=2800;
+const $=s=>document.querySelector(s);
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd=v=>'$'+Number(v||0).toFixed(2);
+const fc=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' FC';
+const dt=s=>s?new Date(s).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'—';
+function toast(m,e){const t=$('#toast');t.textContent=m;t.className=e?'e':'';t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',4200)}
+function msg(e){return (e&&e.message)||String(e)}
+async function rpc(fn,args){const {data,error}=await sb.rpc(fn,args||{});if(error)throw error;return data}
+async function act(fn,args,ok){try{const r=await rpc(fn,args);toast(typeof r==='string'&&r?r:(ok||'Fait.'));return true}catch(e){toast(msg(e),true);return false}}
+function modal(html){$('#mbody').innerHTML=html;$('#modal').style.display='flex'}
+function closeModal(){$('#modal').style.display='none'}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+
+const PAGES=[
+ {id:'dash',label:'Tableau de bord',roles:['super','finance','support'],fn:pDash},
+ {id:'wd',label:'Retraits',roles:['super','finance'],fn:pWd},
+ {id:'users',label:'Utilisateurs',roles:['super','finance','support'],fn:pUsers},
+ {id:'tour',label:'Tournois',roles:['super','finance','support'],fn:pTour},
+ {id:'sup',label:'Support',roles:['super','support'],fn:pSup},
+ {id:'set',label:'Réglages',roles:['super'],fn:pSet},
+ {id:'log',label:'Journal',roles:['super'],fn:pLog}];
+
+async function login(){
+  $('#lerr').textContent='';$('#lgo').disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+  $('#lgo').disabled=false;
+  if(error){$('#lerr').textContent='Identifiants incorrects.';return}
+  await start();
+}
+async function start(){
+  try{ME=await rpc('admin_me')}catch(e){ME=null}
+  if(!ME||!ME.role){await sb.auth.signOut();$('#login').style.display='block';$('#app').style.display='none';$('#lerr').textContent='Accès refusé : ce compte n’est pas administrateur.';return}
+  try{const s=await rpc('admin_settings');RATE=(s.find(x=>x.key==='fc_per_usd')||{value:2800}).value}catch(e){}
+  $('#login').style.display='none';$('#app').style.display='block';
+  const pages=PAGES.filter(p=>p.roles.includes(ME.role)||ME.role==='super');
+  $('#nav').innerHTML='<h2>OFFIMO<small>Administration</small></h2>'+pages.map(p=>`<a data-p="${p.id}">${p.label}</a>`).join('')+
+   `<div class="me">${h(ME.username)} · ${h(ME.role)}<br><a id="out" style="padding:6px 0">Se déconnecter</a></div>`;
+  $('#nav').querySelectorAll('a[data-p]').forEach(a=>a.onclick=()=>show(a.dataset.p));
+  $('#out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+  show(pages[0].id);
+}
+async function show(id){
+  const p=PAGES.find(x=>x.id===id);
+  document.querySelectorAll('#nav a[data-p]').forEach(a=>a.classList.toggle('on',a.dataset.p===id));
+  $('#title').textContent=p.label;$('#view').innerHTML='<p class="mut">Chargement…</p>';
+  try{await p.fn()}catch(e){$('#view').innerHTML='<p style="color:var(--err)">'+h(msg(e))+'</p>'}
+}
+const card=(k,v,g)=>`<div class="card ${g?'gold':''}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+
+async function pDash(){
+  const s=await rpc('admin_stats');
+  const tour=s.tournament_in-s.tournament_out, rev=s.activation_income+s.duel_income+tour;
+  $('#view').innerHTML=`<div class="grid">
+   ${card('Revenus entreprise (estimés)',usd(rev),1)}
+   ${card('Dû aux joueurs (soldes)',usd(s.owed_deposit+s.owed_winnings+s.owed_bonus),1)}
+   ${card('Utilisateurs',s.users+' <small class="mut">(+'+s.users_today+' auj.)</small>')}
+   ${card('Profils activés',s.activated)}
+   ${card('Dépôts (total)',usd(s.deposits_total))}
+   ${card('Dépôts aujourd’hui',usd(s.deposits_today))}
+   ${card('Retraits en attente',s.withdrawals_pending+' · '+usd(s.withdrawals_pending_amount))}
+   ${card('Retraits payés (total)',usd(s.withdrawn_total))}
+   ${card('Activations (net)',usd(s.activation_income))}
+   ${card('Commissions duels',usd(s.duel_income))}
+   ${card('Tournois (net)',usd(tour))}
+   ${card('Parties en cours',s.games_playing)}
+   ${card('Comptes bloqués',s.blocked)}
+   ${card('Messages non lus',s.support_unread)}</div>
+   <p class="mut" style="margin-top:14px">Revenus estimés = activations (15 $ − bonus − commissions) + commissions des duels + (mises de tournois − prix versés − remboursements). Les profits d’invitation (5 %/10 %) ne sont pas déduits.</p>`;
+}
+async function pWd(){
+  const r=await rpc('admin_withdrawals');
+  $('#view').innerHTML=`<div class="wrap"><table><tr><th>Date</th><th>Joueur</th><th>Montant</th><th>Source</th><th>Mode</th><th>Numéro</th><th>Statut</th><th></th></tr>`+
+  r.map(w=>`<tr><td>${dt(w.created_at)}</td><td>${h(w.username)}</td><td><b>${usd(w.amount)}</b><div class="mut">${fc(w.amount*RATE)}</div></td><td>${h(w.source)}</td><td>${h(w.method)}</td><td>${h(w.account)}</td>
+   <td><span class="pill ${w.status==='success'?'ok':w.status==='rejected'?'err':'warn'}">${h(w.status)}</span></td>
+   <td>${['pending','processing'].includes(w.status)?`<button class="btn sm ok" data-i="${w.id}" data-s="success">Payé</button> <button class="btn sm err" data-i="${w.id}" data-s="rejected">Refuser</button>`:''}</td></tr>`).join('')+'</table></div>'+(r.length?'':'<p class="mut">Aucune demande.</p>');
+  $('#view').querySelectorAll('button[data-i]').forEach(b=>b.onclick=async()=>{
+    if(!confirm(b.dataset.s==='success'?'Confirmer que le paiement a bien été envoyé ?':'Refuser et rembourser ce retrait ?'))return;
+    if(await act('admin_set_withdrawal',{p_id:b.dataset.i,p_status:b.dataset.s}))pWd()});
+}
+async function pUsers(){
+  $('#view').innerHTML=`<div class="row"><input id="q" placeholder="Nom, e-mail ou téléphone"><button class="btn" id="qgo">Chercher</button></div><div id="ul"></div>`;
+  const load=async()=>{
+    const r=await rpc('admin_users',{p_q:$('#q').value,p_limit:60});
+    $('#ul').innerHTML=`<div class="wrap"><table><tr><th>Joueur</th><th>Contact</th><th>Dépôt</th><th>Gains</th><th>Bonus</th><th>Parrain</th><th>Inv.</th><th>Statut</th></tr>`+
+    r.map(u=>`<tr class="click" data-id="${u.id}" data-n="${h(u.username)}"><td><b>${h(u.username)}</b><div class="mut">${dt(u.created_at)}</div></td><td>${h(u.email)}<div class="mut">${h(u.phone||'')}</div></td>
+     <td>${usd(u.deposit)}</td><td>${usd(u.winnings)}</td><td>${usd(u.bonus)}</td><td>${h(u.referrer||'—')}</td><td>${u.invites}</td>
+     <td>${u.blocked?'<span class="pill err">bloqué</span>':u.activated?'<span class="pill ok">activé</span>':'<span class="pill">non activé</span>'}</td></tr>`).join('')+'</table></div>';
+    $('#ul').querySelectorAll('tr.click').forEach(t=>t.onclick=()=>userModal(t.dataset.id,t.dataset.n,r.find(x=>x.id===t.dataset.id)));
+  };
+  $('#qgo').onclick=load;$('#q').onkeydown=e=>{if(e.key==='Enter')load()};load();
+}
+async function userModal(id,name,u){
+  const d=await rpc('admin_user_detail',{p_id:id});
+  modal(`<h3>${h(name)} ${u.blocked?'<span class="pill err">bloqué</span>':''}</h3>
+   <p class="mut">${h(u.email)} · ${h(u.phone||'sans téléphone')} · parrain : ${h(u.referrer||'—')} · inscrit le ${dt(u.created_at)}</p>
+   <div class="grid" style="margin-bottom:12px">${card('Dépôt',usd(u.deposit))}${card('Gains',usd(u.winnings))}${card('Bonus',usd(u.bonus))}</div>
+   <div class="row"><button class="btn sm ${u.blocked?'ok':'err'}" id="bl">${u.blocked?'Débloquer':'Bloquer'} le compte</button>
+   ${ME.role==='super'?'<button class="btn sm alt" id="adj">Ajuster un solde</button>':''}<button class="btn sm alt" onclick="closeModal()">Fermer</button></div>
+   <b>Filleuls directs (${d.network.length})</b><div class="mut">${d.network.map(n=>h(n.username)+(n.activated?' ✓':'')).join(', ')||'—'}</div>
+   <b style="display:block;margin-top:10px">Retraits</b><div class="mut">${d.withdrawals.map(w=>usd(w.amount)+' '+h(w.status)+' ('+h(w.source)+')').join(' · ')||'—'}</div>
+   <b style="display:block;margin-top:10px">Dernières opérations</b><div class="wrap"><table>${d.tx.map(t=>`<tr><td>${dt(t.created_at)}</td><td>${h(t.kind)}</td><td>${h(t.label)}</td><td><b>${usd(t.amount)}</b></td></tr>`).join('')}</table></div>`);
+  $('#bl').onclick=async()=>{const r=prompt('Motif du '+(u.blocked?'déblocage':'blocage')+' :');if(!r)return;
+    if(await act('admin_set_blocked',{p_id:id,p_blocked:!u.blocked,p_reason:r})){closeModal();pUsers()}};
+  if($('#adj'))$('#adj').onclick=()=>{modal(`<h3>Ajuster le solde de ${h(name)}</h3><div class="f">
+    <div><label>Portefeuille</label><select id="aw"><option value="deposit">Dépôt</option><option value="winnings">Gains</option><option value="bonus">Bonus / affiliation</option></select></div>
+    <div><label>Montant en $ (négatif = retrait)</label><input id="aa" type="number" step="0.01"></div>
+    <div class="full"><label>Motif (obligatoire, journalisé)</label><textarea id="ar" rows="2"></textarea></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="ago">Valider</button><button class="btn alt" onclick="closeModal()">Annuler</button></div>`);
+    $('#ago').onclick=async()=>{if(await act('admin_adjust',{p_id:id,p_wallet:$('#aw').value,p_amount:parseFloat($('#aa').value),p_reason:$('#ar').value})){closeModal();pUsers()}};};
+}
+async function pTour(){
+  const r=await rpc('admin_tournaments');const su=ME.role==='super';
+  $('#view').innerHTML=(su?'<div class="row"><button class="btn" id="tnew">+ Nouveau tournoi</button></div>':'')+`<div class="wrap"><table><tr><th>Tournoi</th><th>Places</th><th>Mise</th><th>Prix</th><th>Inscrits</th><th>Statut</th><th></th></tr>`+
+  r.map(t=>`<tr><td><b>${h(t.name)}</b><div class="mut">${t.free?'gratuit':'payant'} · ${t.round_hours} h entre les tours</div></td><td>${t.slots}</td><td>${t.free?'—':fc(t.fee_fc)+'<div class="mut">'+usd(t.fee_fc/RATE)+'</div>'}</td>
+   <td>${t.payouts_fc.map((p,i)=>(i+1)+'. '+fc(p)).join('<br>')}</td><td>${t.entered}</td><td><span class="pill ${t.status==='running'?'warn':'ok'}">${h(t.status)}</span></td>
+   <td>${t.free&&t.status==='open'?`<button class="btn sm" data-l="${t.id}">Lancer</button> `:''}${su&&t.status==='open'&&!t.entered?`<button class="btn sm alt" data-e="${t.id}">Modifier</button>`:''}</td></tr>`).join('')+'</table></div>';
+  $('#view').querySelectorAll('[data-l]').forEach(b=>b.onclick=async()=>{if(confirm('Lancer ce tournoi gratuit maintenant ?')&&await act('admin_launch_free',{p_id:b.dataset.l}))pTour()});
+  const form=t=>{t=t||{kind:'dames',name:'',slots:8,fee_fc:2500,payouts_fc:[10000],free:false,round_hours:6};
+   modal(`<h3>${t.id?'Modifier':'Nouveau'} tournoi</h3><div class="f">
+   <div><label>Jeu</label><select id="tk"><option value="dames" ${t.kind==='dames'?'selected':''}>Dames</option><option value="ludo" ${t.kind==='ludo'?'selected':''}>Ludo</option></select></div>
+   <div><label>Nom (sans lettre)</label><input id="tn" value="${h((t.name||'').replace(/ [A-Z]$/,''))}"></div>
+   <div><label>Places (dames 4,8,16… · ludo 4,16,64…)</label><input id="ts" type="number" value="${t.slots}"></div>
+   <div><label>Mise en FC</label><input id="tf" type="number" value="${t.fee_fc}"></div>
+   <div><label>Prix en FC (1 à 4, séparés par des virgules)</label><input id="tp" value="${t.payouts_fc.join(',')}"></div>
+   <div><label>Heures entre les tours</label><input id="th" type="number" value="${t.round_hours}"></div>
+   <div class="full"><label><input id="tg" type="checkbox" ${t.free?'checked':''} style="width:auto"> Tournoi gratuit (inscription libre, lancé manuellement)</label></div></div>
+   <div class="row" style="margin-top:12px"><button class="btn" id="tgo">Enregistrer</button><button class="btn alt" onclick="closeModal()">Annuler</button></div>`);
+   $('#tgo').onclick=async()=>{if(await act('admin_save_tournament',{p_id:t.id||null,p_kind:$('#tk').value,p_series:$('#tn').value,p_slots:+$('#ts').value,p_fee_fc:+$('#tf').value,
+     p_payouts:$('#tp').value.split(',').map(x=>parseInt(x.trim())).filter(x=>x>0),p_free:$('#tg').checked,p_round_hours:+$('#th').value})){closeModal();pTour()}}};
+  if($('#tnew'))$('#tnew').onclick=()=>form();
+  $('#view').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>form(r.find(x=>x.id===b.dataset.e)));
+}
+async function pSup(){
+  const r=await rpc('admin_support_threads');
+  $('#view').innerHTML=`<div class="wrap"><table><tr><th>Joueur</th><th>Dernier message</th><th>Date</th><th></th></tr>`+
+  r.map(t=>`<tr class="click" data-u="${t.user_id}" data-n="${h(t.username)}"><td><b>${h(t.username)}</b></td><td>${h((t.last_body||'').slice(0,90))}</td><td>${dt(t.last_at)}</td><td>${t.unread?'<span class="pill err">'+t.unread+' non lu(s)</span>':''}</td></tr>`).join('')+'</table></div>'+(r.length?'':'<p class="mut">Aucun message.</p>');
+  $('#view').querySelectorAll('tr.click').forEach(t=>t.onclick=()=>thread(t.dataset.u,t.dataset.n));
+}
+async function thread(uid,name){
+  const m=await rpc('admin_support_thread',{p_user:uid});
+  modal(`<h3>${h(name)}</h3><div style="max-height:50vh;overflow:auto">${m.map(x=>`<div class="msg ${x.from_admin?'a':'u'}">${h(x.body)}<div class="mut" style="color:inherit;opacity:.7">${dt(x.created_at)}</div></div>`).join('')}</div>
+   <textarea id="rp" rows="3" placeholder="Votre réponse" style="margin-top:10px"></textarea>
+   <div class="row" style="margin-top:10px"><button class="btn" id="rgo">Répondre</button><button class="btn alt" onclick="closeModal()">Fermer</button></div>`);
+  $('#rgo').onclick=async()=>{if(await act('admin_support_reply',{p_user:uid,p_body:$('#rp').value},'Réponse envoyée.')){thread(uid,name)}};
+}
+const LBL={fc_per_usd:'Taux : FC pour 1 $',house_rate:'Commission des duels (0.12 = 12 %)',min_withdrawal:'Retrait minimum (jeu) $',min_aff_withdrawal:'Retrait minimum (affiliation) $',activation_fee:'Frais d’activation $',activation_bonus:'Bonus d’activation $',gen1_amount:'Commission génération 1 $',gen2_amount:'Commission génération 2 $',gen3_amount:'Commission génération 3 $'};
+async function pSet(){
+  const r=(await rpc('admin_settings')).filter(x=>LBL[x.key]);
+  $('#view').innerHTML=`<div class="card" style="max-width:560px">`+r.map(x=>`<div class="row"><label style="flex:1 1 260px">${LBL[x.key]}</label><input style="width:120px" data-k="${x.key}" type="number" step="any" value="${x.value}"><button class="btn sm" data-s="${x.key}">Enregistrer</button></div>`).join('')+'</div>';
+  $('#view').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const k=b.dataset.s;if(await act('admin_set_setting',{p_key:k,p_value:parseFloat($('[data-k="'+k+'"]').value)},'Réglage enregistré.')&&k==='fc_per_usd')RATE=parseFloat($('[data-k="'+k+'"]').value)});
+}
+async function pLog(){
+  const r=await rpc('admin_logs');
+  $('#view').innerHTML=`<div class="wrap"><table><tr><th>Date</th><th>Administrateur</th><th>Action</th><th>Détail</th></tr>`+r.map(l=>`<tr><td>${dt(l.created_at)}</td><td>${h(l.admin_name)}</td><td><b>${h(l.action)}</b></td><td class="mut">${h(JSON.stringify(l.detail))}</td></tr>`).join('')+'</table></div>';
+}
+$('#lgo').onclick=login;$('#pw').onkeydown=e=>{if(e.key==='Enter')login()};
+sb.auth.getSession().then(({data})=>{if(data.session)start()});
+</script>
+</body>
+</html>

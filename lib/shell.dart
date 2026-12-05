@@ -888,34 +888,84 @@ class SupportScreen extends StatefulWidget {
 
 class _SupportState extends State<SupportScreen> {
   final _m = TextEditingController();
+  List<Map<String, dynamic>> _hist = [];
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
   @override
   void dispose() {
     _m.dispose();
     super.dispose();
   }
 
+  Future<void> _load() async {
+    if (!Backend.enabled) return;
+    try {
+      final r = await Backend.c.rpc('my_support') as List;
+      if (mounted) setState(() => _hist = [for (final x in r) Map<String, dynamic>.from(x as Map)]);
+    } catch (_) {}
+  }
+
+  Future<void> _send() async {
+    if (_m.text.trim().length < 5) {
+      showMsg(context, 'Décrivez votre demande en quelques mots.', error: true);
+      return;
+    }
+    if (!Backend.enabled) {
+      _m.clear();
+      showMsg(context, 'Mode démonstration : message non envoyé.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Backend.c.rpc('send_support', params: {'p_body': _m.text.trim()});
+      _m.clear();
+      if (mounted) showMsg(context, 'Message envoyé. Nous vous répondrons rapidement.');
+      await _load();
+    } catch (e) {
+      if (mounted) showMsg(context, friendly(e), error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Assistance')),
-        body: Page2(children: [
-          const ExpansionTile(title: Text('Comment fonctionne le retrait ?'), children: [
-            Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('Seul le solde des gains est retirable. La demande est vérifiée puis traitée par notre équipe.')),
+        body: RefreshIndicator(
+          onRefresh: _load,
+          child: Page2(children: [
+            const ExpansionTile(title: Text('Comment fonctionne le retrait ?'), children: [
+              Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Text('Argent de jeu : retrait possible après avoir participé à un duel ou à un tournoi (minimum 5 \$). Affiliation : minimum 15 \$. Chaque demande est vérifiée puis traitée par notre équipe.')),
+            ]),
+            const ExpansionTile(title: Text('Comment parrainer un ami ?'), children: [
+              Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('Partagez votre lien personnel depuis l’onglet Réseau.')),
+            ]),
+            const SizedBox(height: 14),
+            TextField(controller: _m, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Votre message')),
+            const SizedBox(height: 12),
+            PButton('Envoyer', _send, loading: _busy),
+            const SizedBox(height: 18),
+            if (_hist.isNotEmpty) const Text('Vos échanges', style: TextStyle(fontWeight: FontWeight.w800)),
+            for (final h in _hist)
+              Align(
+                alignment: h['from_admin'] == true ? Alignment.centerLeft : Alignment.centerRight,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(10),
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  decoration: BoxDecoration(
+                      color: h['from_admin'] == true ? kGold.withValues(alpha: .2) : kLine, borderRadius: BorderRadius.circular(12)),
+                  child: Text((h['from_admin'] == true ? 'Service client : ' : '') + (h['body'] as String)),
+                ),
+              ),
           ]),
-          const ExpansionTile(title: Text('Comment parrainer un ami ?'), children: [
-            Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('Partagez votre lien personnel depuis l’onglet Réseau.')),
-          ]),
-          const SizedBox(height: 14),
-          TextField(controller: _m, minLines: 4, maxLines: 6, decoration: const InputDecoration(labelText: 'Votre message')),
-          const SizedBox(height: 14),
-          PButton('Envoyer', () {
-            if (_m.text.trim().length < 10) {
-              showMsg(context, 'Décrivez votre demande en au moins 10 caractères.', error: true);
-              return;
-            }
-            // TODO : envoyer au service d'assistance via le backend.
-            _m.clear();
-            showMsg(context, 'Message envoyé. Nous vous répondrons rapidement.');
-          }),
-        ]),
+        ),
       );
 }
