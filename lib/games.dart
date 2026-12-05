@@ -39,8 +39,8 @@ class GamesHub extends StatelessWidget {
   Widget build(BuildContext context) => Page2(children: [
         _card(context, Icons.people_alt_rounded, const Color(0xFF059669), 'Jouer avec un ami', 'En ligne, avec chat et pari (dames ou ludo)', const FriendsScreen()),
         _card(context, Icons.emoji_events_rounded, kGold, 'Tournois', 'Dames (6 tournois) et Ludo (3 tournois), gratuits ou payants', const TournamentsScreen()),
-        _card(context, Icons.grid_on_rounded, kNavy, 'Dames : entraînement', 'Partie gratuite contre le robot', const CheckersScreen()),
-        _card(context, Icons.casino_rounded, const Color(0xFFC0392B), 'Ludo : entraînement', 'Partie gratuite contre le robot', const LudoScreen()),
+        _card(context, Icons.grid_on_rounded, kNavy, 'Dames : entraînement', 'Pour s’exercer seul, contre le robot. Jamais de mise ici', const CheckersScreen()),
+        _card(context, Icons.casino_rounded, const Color(0xFFC0392B), 'Ludo : entraînement', 'Pour s’exercer seul, contre le robot. Jamais de mise ici', const LudoScreen()),
       ]);
 }
 
