@@ -1,11 +1,30 @@
 // ignore_for_file: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import 'i18n.dart';
 import 'state.dart';
 
 export 'state.dart';
+export 'i18n.dart';
+
+/// Texte qui se traduit automatiquement (Français / English / Lingala).
+class Text extends StatelessWidget {
+  const Text(this.data, {super.key, this.style, this.textAlign, this.maxLines, this.overflow, this.softWrap});
+  final String data;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final bool? softWrap;
+  @override
+  Widget build(BuildContext context) => m.Text(tr(data), style: style, textAlign: textAlign, maxLines: maxLines, overflow: overflow, softWrap: softWrap);
+}
+
+Color surfaceOf(BuildContext c) => Theme.of(c).colorScheme.surface;
+Color inkOf(BuildContext c) => Theme.of(c).colorScheme.onSurface;
+Color lineOf(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? const Color(0xFF2A3550) : kLine;
 
 const kNavy = Color(0xFF17233D);
 const kGold = Color(0xFFD9A441);
@@ -21,7 +40,8 @@ String usd(double v) {
   return '\$${v.toStringAsFixed(2)}';
 }
 
-ThemeData buildTheme({bool webFonts = true}) {
+ThemeData buildTheme({bool webFonts = true, bool dark = false}) {
+  if (dark) return _darkTheme();
   OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
   final base = ThemeData(
@@ -47,7 +67,31 @@ ThemeData buildTheme({bool webFonts = true}) {
       focusedErrorBorder: b(kErr, 1.5),
     ),
   );
-  return webFonts ? base.copyWith(textTheme: GoogleFonts.manropeTextTheme(base.textTheme)) : base;
+  return base.apply(fontFamily: 'Manrope');
+}
+
+ThemeData _darkTheme() {
+  const bg = Color(0xFF0F1626), sf = Color(0xFF182238), ln = Color(0xFF2A3550);
+  OutlineInputBorder b(Color c, [double w = 1]) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: bg,
+    colorScheme: ColorScheme.fromSeed(seedColor: kGold, brightness: Brightness.dark, primary: kGold, onPrimary: kNavy, secondary: kGold, surface: sf),
+    appBarTheme: const AppBarTheme(backgroundColor: bg, foregroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: sf,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+      border: b(ln),
+      enabledBorder: b(ln),
+      focusedBorder: b(kGold, 1.5),
+      errorBorder: b(kErr),
+      focusedErrorBorder: b(kErr, 1.5),
+    ),
+  );
+  return base.apply(fontFamily: 'Manrope');
 }
 
 /// Transition discrète : fondu + léger glissement.
@@ -219,12 +263,14 @@ class PButton extends StatelessWidget {
           ? OutlinedButton(
               onPressed: cb,
               style: OutlinedButton.styleFrom(
-                  foregroundColor: dark ? Colors.white : kNavy, side: const BorderSide(color: kGold), shape: shape),
+                  foregroundColor: dark ? Colors.white : inkOf(context), side: const BorderSide(color: kGold), shape: shape),
               child: child)
           : FilledButton(
               onPressed: cb,
               style: FilledButton.styleFrom(
-                  backgroundColor: kNavy, foregroundColor: Colors.white, shape: shape),
+                  backgroundColor: Theme.of(context).brightness == Brightness.dark ? kGold : kNavy,
+                  foregroundColor: Theme.of(context).brightness == Brightness.dark ? kNavy : Colors.white,
+                  shape: shape),
               child: child),
     );
   }
@@ -278,9 +324,9 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: padding,
         decoration: BoxDecoration(
-            color: color ?? Colors.white,
+            color: color ?? surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: kLine)),
+            border: Border.all(color: lineOf(context))),
         child: child,
       );
 }

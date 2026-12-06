@@ -1,9 +1,11 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'assistant.dart';
 import 'auth.dart';
 import 'core.dart';
 import 'games.dart';
@@ -27,7 +29,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     appState.refresh();
     Push.register();
-    _beat = Timer.periodic(const Duration(seconds: 60), (_) => appState.refresh());
+    _beat = Timer.periodic(const Duration(seconds: 150), (_) => appState.refresh());
   }
 
   @override
@@ -66,7 +68,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       key: _key,
       drawer: const _AppDrawer(),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: surfaceOf(context),
         leading: IconButton(
             tooltip: 'Menu',
             icon: const Icon(Icons.menu_rounded, size: 28),
@@ -102,7 +104,7 @@ class _BottomNav extends StatelessWidget {
 
   Widget _item(int i, IconData ic, String label) {
     final on = index == i;
-    final col = on ? kNavy : const Color(0xFF94A3B8);
+    final col = on ? (appState.dark ? kGold : kNavy) : const Color(0xFF94A3B8);
     return Expanded(
       child: InkWell(
         onTap: () => onTap(i),
@@ -120,7 +122,7 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        color: Colors.white,
+        color: surfaceOf(context),
         child: SafeArea(
           top: false,
           child: SizedBox(
@@ -132,8 +134,8 @@ class _BottomNav extends StatelessWidget {
                 bottom: 0,
                 height: 62,
                 child: Container(
-                  decoration: const BoxDecoration(
-                      color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE2E8F0)))),
+                  decoration: BoxDecoration(
+                      color: surfaceOf(context), border: Border(top: BorderSide(color: lineOf(context)))),
                   child: Row(children: [
                     _item(0, Icons.home_rounded, 'Accueil'),
                     _item(1, Icons.hub_rounded, 'Réseau'),
@@ -182,9 +184,9 @@ class _AppDrawer extends StatelessWidget {
   Widget _t(BuildContext c, IconData i, String t, Widget Function() p) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: ListTile(
-          tileColor: const Color(0xFFF8FAFC),
+          tileColor: Theme.of(c).brightness == Brightness.dark ? const Color(0xFF182238) : const Color(0xFFF8FAFC),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          leading: Icon(i, color: kNavy),
+          leading: Icon(i, color: inkOf(c)),
           title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           onTap: () {
             Navigator.pop(c);
@@ -202,6 +204,7 @@ class _AppDrawer extends StatelessWidget {
             _t(context, Icons.emoji_events_rounded, 'Tournois', () => const TournamentsScreen()),
             _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
             _t(context, Icons.notifications_none_rounded, 'Notifications', () => const NotificationsScreen()),
+            _t(context, Icons.smart_toy_rounded, 'Assistant OFFIMO', () => const AssistantScreen()),
             _t(context, Icons.support_agent_rounded, 'Service client', () => const SupportScreen()),
             ListTile(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -263,11 +266,11 @@ class Dashboard extends StatelessWidget {
             height: 112,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: Colors.white,
+                color: surfaceOf(c),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: const Color(0xFFE2E8F0))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Icon(i, color: kNavy, size: 26),
+              Icon(i, color: inkOf(c), size: 26),
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Color(0xFF0F172A))),
                 Text(sub, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
@@ -305,7 +308,9 @@ class Dashboard extends StatelessWidget {
           const SizedBox(height: 12),
           _BalanceCard(onDeposit: () => go(context, const MoneyScreen(deposit: true))),
           if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          const AssistantCard(),
+          const SizedBox(height: 12),
           _BoardCard(onPlay: () => go(context, const _Framed('Jeux', GamesHub()))),
           const SizedBox(height: 12),
           Row(children: [
@@ -332,6 +337,111 @@ class _ActivationCard extends StatefulWidget {
   State<_ActivationCard> createState() => _ActivationState();
 }
 
+class _CodeDialog extends StatefulWidget {
+  const _CodeDialog();
+  @override
+  State<_CodeDialog> createState() => _CodeDialogState();
+}
+
+class _CodeDialogState extends State<_CodeDialog> {
+  final _c = TextEditingController();
+  Timer? _t;
+  int _left = 0;
+  String? _err;
+  bool _busy = false, _sent = false;
+
+  String get _masked {
+    final e = appState.email ?? '';
+    final i = e.indexOf('@');
+    if (i < 2) return e;
+    return '${e[0]}${'*' * (i - 2)}${e.substring(i - 1)}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _send();
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    final e = await appState.sendActivationCode();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _err = e;
+      _sent = e == null;
+      _left = e == null ? 60 : 0;
+    });
+    _t?.cancel();
+    if (e == null) {
+      _t = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted) return t.cancel();
+        setState(() => _left = _left > 0 ? _left - 1 : 0);
+        if (_left == 0) t.cancel();
+      });
+    }
+  }
+
+  Future<void> _check() async {
+    if (_c.text.trim().length < 6) {
+      setState(() => _err = 'Saisissez le code à 6 chiffres.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    final e = await appState.verifyActivationCode(_c.text);
+    if (!mounted) return;
+    if (e == null) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() {
+        _busy = false;
+        _err = e;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Code d’activation'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_sent ? 'L’entreprise vous a envoyé un code à $_masked.' : 'Envoi du code à $_masked…'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 6),
+            decoration: const InputDecoration(counterText: '', hintText: '------'),
+          ),
+          if (_err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_err!, style: const TextStyle(color: kErr, fontSize: 13))),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: (_left == 0 && !_busy) ? _send : null,
+            child: Text(_left > 0 ? 'Nous pourrons renvoyer un code dans 00:${_left.toString().padLeft(2, '0')}' : 'Renvoyer le code'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(onPressed: _busy ? null : _check, child: const Text('ACTIVER MON COMPTE')),
+        ],
+      );
+}
+
 class _ActivationState extends State<_ActivationCard> {
   bool _busy = false;
   Future<void> _go() async {
@@ -344,14 +454,16 @@ class _ActivationState extends State<_ActivationCard> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Activer mon profil'),
-        content: Text('${usd(fee)} seront prélevés sur votre dépôt. Vous recevez 3 \$ de bonus et votre lien d’affiliation devient actif (7 \$ / 2 \$ / 1 \$ par activation de vos filleuls).'),
+        content: Text('${usd(fee)} seront prélevés sur votre dépôt. Vous recevez 3 \$ de bonus et votre lien d’affiliation devient actif (7 \$ / 2 \$ / 1 \$ par activation de vos filleuls). Un code de confirmation sera envoyé à votre e-mail.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Activer')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Recevoir le code')),
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
+    final verified = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => const _CodeDialog());
+    if (verified != true || !mounted) return;
     setState(() => _busy = true);
     final err = await appState.activate();
     if (!mounted) return;
@@ -439,7 +551,7 @@ class _BoardCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-            color: Colors.white,
+            color: surfaceOf(context),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFE2E8F0)),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 12, offset: const Offset(0, 4))]),
@@ -457,8 +569,10 @@ class _BoardCard extends StatelessWidget {
           GestureDetector(
             onTap: onPlay,
             child: AspectRatio(
-              aspectRatio: 1.15,
-              child: ClipRRect(borderRadius: BorderRadius.circular(10), child: CustomPaint(painter: _BoardPainter())),
+              aspectRatio: 646 / 630,
+              child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset('assets/images/damier_profil.jpg', fit: BoxFit.cover, filterQuality: FilterQuality.medium)),
             ),
           ),
           const SizedBox(height: 10),
@@ -468,41 +582,6 @@ class _BoardCard extends StatelessWidget {
           ),
         ]),
       );
-}
-
-/// Damier 10×10 avec pions, dessiné en code (aucune image à charger).
-class _BoardPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final side = s.shortestSide;
-    final ox = (s.width - side) / 2, oy = (s.height - side) / 2;
-    final q = side / 10;
-    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF3B2A1A));
-    final bt = kBoards[appState.boardTheme % kBoards.length];
-    for (var r = 0; r < 10; r++) {
-      for (var c = 0; c < 10; c++) {
-        final dark = (r + c) % 2 == 1;
-        final rect = Rect.fromLTWH(ox + c * q, oy + r * q, q, q);
-        canvas.drawRect(rect, Paint()..color = dark ? bt.dark : bt.light);
-        if (dark && (r < 4 || r > 5)) {
-          final col = r < 4 ? const Color(0xFF1B1B1B) : const Color(0xFFF8F4EC);
-          final ctr = rect.center;
-          canvas.drawCircle(ctr.translate(0, q * .04), q * .38, Paint()..color = Colors.black.withValues(alpha: .35));
-          canvas.drawCircle(ctr, q * .38, Paint()..color = col);
-          canvas.drawCircle(
-              ctr,
-              q * .26,
-              Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1
-                ..color = (r < 4 ? Colors.white : Colors.black).withValues(alpha: .18));
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
 class ProfileTab extends StatelessWidget {
@@ -543,6 +622,27 @@ class ProfileTab extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: SwitchListTile(
+              title: const Text('Mode sombre', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              secondary: const Icon(Icons.dark_mode_rounded),
+              value: appState.dark,
+              onChanged: appState.setDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Langue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, children: [
+                for (final l in const [('fr', 'Français'), ('en', 'English'), ('ln', 'Lingala')])
+                  ChoiceChip(label: m.Text(l.$2), selected: appState.lang == l.$1, onSelected: (_) => appState.setLang(l.$1)),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Modèle de plateau', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               const SizedBox(height: 8),
@@ -557,7 +657,7 @@ class ProfileTab extends StatelessWidget {
             Panel(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: ListTile(
-                leading: const Icon(Icons.admin_panel_settings_rounded, color: kNavy),
+                leading: Icon(Icons.admin_panel_settings_rounded, color: inkOf(context)),
                 title: const Text('Administration : retraits', style: TextStyle(fontWeight: FontWeight.w700)),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => go(context, const AdminScreen()),
@@ -808,11 +908,17 @@ class AffiliateTab extends StatelessWidget {
               const SizedBox(height: 12),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Invitations directes : ${appState.invites}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  Text('Niveau ${appState.levelName} · ${appState.levelRate} %', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   const SizedBox(height: 4),
                   Text(
-                      'Paliers : 16 = affiliation débloquée sans payer, 5 % de profit sur les gains de vos invités et 1 tournoi sans miser · 32 = 2 tournois · 64 = 4 tournois · 128 = 10 % de profit et 8 tournois.\n'
-                      'Votre profit actuel : ${(appState.giftPct * 100).round()} % · Tournois sans miser disponibles : ${appState.credits}',
+                      appState.nextLevel == null
+                          ? 'Niveau maximum atteint 🎉 · ${appState.activeRefs} filleuls actifs'
+                          : '${appState.activeRefs} filleul(s) actif(s) · prochain niveau ${appState.nextLevel} : encore ${appState.levelNeed}',
+                      style: const TextStyle(fontSize: 13)),
+                  const SizedBox(height: 8),
+                  Text(
+                      'Niveaux : Bronze 10 % · Argent (25 actifs) 15 % · Or (75) 20 % · Platine (150) 25 %. Le taux s\'applique à la part d\'OFFIMO sur les gains de vos invités : votre profit actuel est de ${(appState.giftPct * 100).toStringAsFixed(1)} % de leurs gains.\n'
+                      'Invitations directes : ${appState.invites} · 16 = affiliation débloquée + 1 tournoi sans miser · 32 = 2 · 64 = 4 · 128 = 8. Disponibles : ${appState.credits}.',
                       style: const TextStyle(fontSize: 12.5, height: 1.4)),
                 ]),
               ),
@@ -833,7 +939,7 @@ class AffiliateTab extends StatelessWidget {
 class MoreTab extends StatelessWidget {
   const MoreTab({super.key});
   Widget _t(BuildContext c, IconData i, String t, Widget p) => ListTile(
-        leading: Icon(i, color: kNavy),
+        leading: Icon(i, color: inkOf(c)),
         title: Text(t, style: const TextStyle(fontWeight: FontWeight.w700)),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => go(c, p),

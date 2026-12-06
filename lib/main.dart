@@ -1,5 +1,5 @@
 // ignore_for_file: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
 import 'auth.dart';
 import 'core.dart';
@@ -9,6 +9,7 @@ import 'shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Backend.init();
+  await appState.loadPrefs();
   await Push.init();
   runApp(const OffimoApp());
 }
@@ -18,12 +19,16 @@ class OffimoApp extends StatelessWidget {
   final bool webFonts;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: appState,
+      builder: (_, __) => MaterialApp(
         title: 'OFFIMO',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(webFonts: webFonts),
+        darkTheme: buildTheme(dark: true),
+        themeMode: appState.dark ? ThemeMode.dark : ThemeMode.light,
         home: Backend.signedIn ? const HomeShell() : const OnboardingScreen(),
-      );
+      ));
 }
 
 class OnboardingScreen extends StatefulWidget {

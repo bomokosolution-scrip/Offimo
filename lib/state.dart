@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'push.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -105,7 +106,10 @@ class AppState extends ChangeNotifier {
   double get total => deposit + winnings + bonus;
   bool activated = false, hasPlayed = false, isAdmin = false, showFc = false, unlocked = false;
   int invites = 0, credits = 0, boardTheme = 0;
-  double giftPct = 0;
+  double giftPct = 0, houseRate = .12;
+  String levelName = 'Bronze';
+  String? nextLevel;
+  int levelRate = 10, activeRefs = 0, levelNeed = 25;
   double fcRate = 2800, activationFee = 15;
 
   void setBoard(int i) {
@@ -113,9 +117,61 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool dark = false;
+  String lang = 'fr';
+
+  Future<void> loadPrefs() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      dark = p.getBool('dark') ?? false;
+      lang = p.getString('lang') ?? 'fr';
+      showFc = p.getBool('showFc') ?? false;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setDark(bool v) async {
+    dark = v;
+    notifyListeners();
+    try {
+      (await SharedPreferences.getInstance()).setBool('dark', v);
+    } catch (_) {}
+  }
+
+  Future<void> setLang(String l) async {
+    lang = l;
+    notifyListeners();
+    try {
+      (await SharedPreferences.getInstance()).setString('lang', l);
+    } catch (_) {}
+  }
+
+  String? get email => live ? Backend.c.auth.currentUser?.email : 'demo@offimo.app';
+
+  Future<String?> sendActivationCode() async {
+    if (!live) return null;
+    try {
+      await Backend.c.auth.signInWithOtp(email: email!, shouldCreateUser: false);
+      return null;
+    } catch (e) {
+      return 'Envoi impossible pour le moment. Réessayez dans une minute.';
+    }
+  }
+
+  Future<String?> verifyActivationCode(String code) async {
+    if (!live) return code == '123456' ? null : 'Code incorrect (démo : 123456).';
+    try {
+      await Backend.c.auth.verifyOTP(email: email!, token: code.trim(), type: OtpType.email);
+      return null;
+    } catch (_) {
+      return 'Code incorrect ou expiré.';
+    }
+  }
+
   void setShowFc(bool v) {
     showFc = v;
     notifyListeners();
+    SharedPreferences.getInstance().then((p) => p.setBool('showFc', v)).catchError((_) => false);
   }
 
   void _seedDemo() {
@@ -165,6 +221,15 @@ class AppState extends ChangeNotifier {
       invites = _d(st['invites']).round();
       credits = _d(st['credits']).round();
       giftPct = _d(st['pct']);
+      houseRate = _d(st['house_rate']) > 0 ? _d(st['house_rate']) : .12;
+      final lv = st['level'];
+      if (lv is Map) {
+        levelName = lv['name'] as String;
+        levelRate = _d(lv['rate']).round();
+        activeRefs = _d(lv['active']).round();
+        levelNeed = _d(lv['need']).round();
+        nextLevel = lv['next'] as String?;
+      }
       fcRate = _d(st['fc_per_usd']) > 0 ? _d(st['fc_per_usd']) : 2800;
       activationFee = _d(st['activation_fee']) > 0 ? _d(st['activation_fee']) : 15;
       await c.rpc('touch');

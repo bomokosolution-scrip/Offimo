@@ -37,6 +37,28 @@ jobs:
           dart run flutter_launcher_icons
           sed -i 's#android:label="[^"]*"#android:label="OFFIMO"#' android/app/src/main/AndroidManifest.xml
           grep -n 'android:label\|android:icon' android/app/src/main/AndroidManifest.xml
+      - name: Couleur de lancement (fond clair)
+        run: |
+          r=android/app/src/main/res
+          mkdir -p $r/values $r/values-night $r/drawable
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="offimo_bg">#F6F5F1</color></resources>\n' > $r/values/offimo_colors.xml
+          for d in values values-night; do
+          cat > $r/$d/styles.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+            <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+              <item name="android:windowBackground">@color/offimo_bg</item>
+              <item name="android:windowSplashScreenBackground">@color/offimo_bg</item>
+              <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+              <item name="android:windowLightStatusBar">true</item>
+            </style>
+            <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+              <item name="android:windowBackground">@color/offimo_bg</item>
+            </style>
+          </resources>
+          XML
+          done
+          sed -i 's/^          //' $r/values/styles.xml $r/values-night/styles.xml
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Build APK + AAB (avec nouvelles tentatives si Maven limite le débit)
