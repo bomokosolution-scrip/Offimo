@@ -67,7 +67,7 @@ ThemeData buildTheme({bool webFonts = true, bool dark = false}) {
       focusedErrorBorder: b(kErr, 1.5),
     ),
   );
-  return base.apply(fontFamily: 'Manrope');
+  return base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Manrope'));
 }
 
 ThemeData _darkTheme() {
@@ -91,7 +91,7 @@ ThemeData _darkTheme() {
       focusedErrorBorder: b(kErr, 1.5),
     ),
   );
-  return base.apply(fontFamily: 'Manrope');
+  return base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Manrope'));
 }
 
 /// Transition discrète : fondu + léger glissement.
