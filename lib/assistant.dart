@@ -2,7 +2,6 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'core.dart';
 import 'shell.dart' show SupportScreen;
-import 'state.dart';
 
 /// Assistant OFFIMO : réponses instantanées (sans IA payante), basées sur les vraies règles et les chiffres du joueur.
 class Reply {
