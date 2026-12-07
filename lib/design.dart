@@ -7,7 +7,6 @@ import 'games.dart' show GamesHub;
 import 'shell.dart' show HomeShell, MoneyScreen;
 
 const _kOrange = Color(0xFFF59E0B);
-const _kOrange2 = Color(0xFFF97316);
 
 // ───────────────────────── Page de chargement ─────────────────────────
 
@@ -289,10 +288,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
     });
     final e = await appState.verifyActivationCode(_c.text);
     if (e != null) {
-      if (mounted) setState(() {
-        _busy = false;
-        _err = e;
-      });
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _err = e;
+        });
+      }
       return;
     }
     final err = await appState.activate();

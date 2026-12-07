@@ -5,7 +5,6 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'core.dart';
 import 'design.dart';
-import 'shell.dart';
 
 class _AuthFrame extends StatelessWidget {
   const _AuthFrame({required this.title, required this.subtitle, required this.children});

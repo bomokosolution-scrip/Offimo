@@ -8,7 +8,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'assistant.dart';
 import 'auth.dart';
 import 'core.dart';
-import 'i18n.dart';
 import 'games.dart';
 import 'online.dart';
 import 'push.dart';
