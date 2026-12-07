@@ -8,18 +8,22 @@ import 'package:url_launcher/url_launcher.dart';
 import 'assistant.dart';
 import 'auth.dart';
 import 'core.dart';
+import 'i18n.dart';
 import 'games.dart';
 import 'online.dart';
 import 'push.dart';
+import 'design.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.tab = 0, this.open});
+  final int tab;
+  final Widget? open;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
-  int _i = 0;
+  late int _i = widget.tab;
   final _key = GlobalKey<ScaffoldState>();
   Timer? _beat;
 
@@ -29,6 +33,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     appState.refresh();
     Push.register();
+    if (widget.open != null) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) go(context, widget.open!); });
     _beat = Timer.periodic(const Duration(seconds: 150), (_) => appState.refresh());
   }
 
@@ -280,6 +285,18 @@ class Dashboard extends StatelessWidget {
         ),
       );
 
+  Widget _stat(BuildContext c, String l, double v, Color col, {bool money = true}) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+          decoration: BoxDecoration(color: surfaceOf(c), borderRadius: BorderRadius.circular(14), border: Border(top: BorderSide(color: col, width: 3)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .06), blurRadius: 10, offset: const Offset(0, 4))]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            FittedBox(fit: BoxFit.scaleDown, child: m.Text(money ? usd(v) : v.toInt().toString(), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: col))),
+          ]),
+        ),
+      );
+
   Widget _gold(String t, IconData i, VoidCallback f) => Expanded(
         child: SizedBox(
           height: 48,
@@ -302,11 +319,23 @@ class Dashboard extends StatelessWidget {
           const Center(child: OffimoLogo(size: 96)),
           const SizedBox(height: 4),
           Center(
-            child: Text('Bonjour, ${appState.username}',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+            child: Text('${tr('Salut')}, ${appState.username}',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: inkOf(context))),
           ),
           const SizedBox(height: 12),
           _BalanceCard(onDeposit: () => go(context, const MoneyScreen(deposit: true))),
+          const SizedBox(height: 12),
+          Row(children: [
+            _stat(context, 'Dépôt', appState.deposit, const Color(0xFF2563EB)),
+            const SizedBox(width: 10),
+            _stat(context, 'Gains', appState.winnings, const Color(0xFF16A34A)),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            _stat(context, 'Bonus', appState.bonus, const Color(0xFFF59E0B)),
+            const SizedBox(width: 10),
+            _stat(context, 'Équipe active', appState.activeRefs.toDouble(), const Color(0xFF9333EA), money: false),
+          ]),
           if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
           const SizedBox(height: 12),
           const AssistantCard(),
@@ -445,11 +474,10 @@ class _CodeDialogState extends State<_CodeDialog> {
 class _ActivationState extends State<_ActivationCard> {
   bool _busy = false;
   Future<void> _go() async {
+    go(context, const ActivationScreen());
+    return;
+    // ignore: dead_code
     final fee = appState.activationFee;
-    if (appState.deposit < fee) {
-      go(context, const MoneyScreen(deposit: true));
-      return;
-    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -493,22 +521,22 @@ class _BalanceCard extends StatelessWidget {
           FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(usd(v), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
-          Text(l, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5)),
+          Text(l, style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 10.5)),
         ]),
       );
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF5B301), Color(0xFFF97316)]),
             borderRadius: BorderRadius.circular(18),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 14, offset: const Offset(0, 6))]),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 14, offset: const Offset(0, 6))]),
         child: Column(children: [
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Solde disponible',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w700, fontSize: 12.5)),
+                const Text('👑 Affiliation • Solde disponible',
+                    style: TextStyle(color: Color(0xCCFFFFFF), fontWeight: FontWeight.w700, fontSize: 12.5)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -522,7 +550,7 @@ class _BalanceCard extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), shape: BoxShape.circle),
-              child: const Icon(Icons.account_balance_wallet_rounded, color: kGold, size: 24),
+              child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 24),
             ),
           ]),
           const SizedBox(height: 12),
@@ -604,7 +632,10 @@ class ProfileTab extends StatelessWidget {
           Panel(
             child: Column(children: [
               _row('Solde total', usd(appState.total)),
-              _row('Code de parrainage', appState.referralCode),
+              Row(children: [
+            Expanded(child: _row('Code de parrainage', appState.referralCode)),
+            IconButton(tooltip: 'Copier', visualDensity: VisualDensity.compact, icon: const Icon(Icons.copy_rounded, size: 19), onPressed: () => copyText(context, appState.referralCode)),
+          ]),
               _row('Filleuls', '${appState.network.length}'),
               _row('Profil activé', appState.activated ? 'Oui ✓' : 'Non'),
             ]),

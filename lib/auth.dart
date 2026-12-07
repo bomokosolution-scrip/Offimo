@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 
 import 'core.dart';
+import 'design.dart';
 import 'shell.dart';
 
 class _AuthFrame extends StatelessWidget {
@@ -42,7 +43,7 @@ class _AuthFrame extends StatelessWidget {
 }
 
 void _enter(BuildContext c) =>
-    Navigator.pushAndRemoveUntil(c, fadeRoute(const HomeShell()), (_) => false);
+    Navigator.pushAndRemoveUntil(c, fadeRoute(const ProfileChoiceScreen()), (_) => false);
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});

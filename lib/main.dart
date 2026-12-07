@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'auth.dart';
 import 'core.dart';
+import 'design.dart';
 import 'push.dart';
 import 'shell.dart';
 
@@ -27,7 +28,7 @@ class OffimoApp extends StatelessWidget {
         theme: buildTheme(webFonts: webFonts),
         darkTheme: buildTheme(dark: true),
         themeMode: appState.dark ? ThemeMode.dark : ThemeMode.light,
-        home: Backend.signedIn ? const HomeShell() : const OnboardingScreen(),
+        home: SplashScreen(next: Backend.signedIn ? const HomeShell() : const OnboardingScreen()),
       ));
 }
 

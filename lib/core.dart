@@ -254,7 +254,7 @@ class PButton extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2.2, color: outlined && !dark ? kNavy : Colors.white))
         : Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
             if (icon != null) ...[Icon(icon, size: 19), const SizedBox(width: 8)],
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w800)))),
           ]);
     final cb = loading ? null : onTap;
     return SizedBox(
@@ -300,10 +300,13 @@ class _AppFieldState extends State<AppField> {
         keyboardType: widget.keyboard,
         textInputAction: widget.action ?? TextInputAction.next,
         autovalidateMode: AutovalidateMode.onUserInteraction,
-        validator: widget.validator,
+        validator: widget.validator == null ? null : (v) {
+          final r = widget.validator!(v);
+          return r == null ? null : tr(r);
+        },
         onChanged: widget.onChanged,
         decoration: InputDecoration(
-          labelText: widget.label,
+          labelText: tr(widget.label),
           prefixIcon: Icon(widget.icon),
           suffixIcon: widget.password
               ? IconButton(
