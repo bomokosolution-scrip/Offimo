@@ -226,7 +226,7 @@ const Map<String, List<String>> kTr = {
   'Tournoi': ['Tournament', 'Tournoi'],
   'Équipe active': ['Active team', 'Lisanga ya bomoi'],
   'Partager mon lien': ['Share my link', 'Kabola lien na ngai'],
-  'Activité du jour': ['Today's activity', 'Mosala ya mokolo'],
+  'Activité du jour': ['Today\'s activity', 'Mosala ya mokolo'],
   'Exemple illustratif': ['Illustrative example', 'Ndakisa kaka'],
   'Jour': ['Day', 'Mokolo'],
   'Semaine': ['Week', 'Pɔsɔ'],
