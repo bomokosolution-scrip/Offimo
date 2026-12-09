@@ -57,13 +57,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  static const _titles = ['', 'Réseau', '', 'Amis', 'Profil'];
+  bool get _aff => appState.profile == 'aff';
+  List<String> get _titles => ['', _aff ? 'Réseau' : 'Tournois', '', 'Amis', 'Profil'];
 
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const Dashboard(),
-      const AffiliateTab(),
+      _aff ? const AffDashboard() : const Dashboard(),
+      _aff ? const AffiliateTab() : const TournamentsScreen(embedded: true),
       const SizedBox.shrink(),
       const FriendsTab(),
       const ProfileTab(),
@@ -96,13 +97,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         duration: const Duration(milliseconds: 220),
         child: KeyedSubtree(key: ValueKey(_i), child: pages[_i]),
       ),
-      bottomNavigationBar: _BottomNav(index: _i, onTap: _tap),
+      bottomNavigationBar: _BottomNav(index: _i, onTap: _tap, aff: _aff),
     );
   }
 }
 
 class _BottomNav extends StatelessWidget {
-  const _BottomNav({required this.index, required this.onTap});
+  const _BottomNav({required this.index, required this.onTap, this.aff = true});
+  final bool aff;
   final int index;
   final ValueChanged<int> onTap;
 
@@ -142,7 +144,7 @@ class _BottomNav extends StatelessWidget {
                       color: surfaceOf(context), border: Border(top: BorderSide(color: lineOf(context)))),
                   child: Row(children: [
                     _item(0, Icons.home_rounded, 'Accueil'),
-                    _item(1, Icons.hub_rounded, 'Réseau'),
+                    aff ? _item(1, Icons.hub_rounded, 'Réseau') : _item(1, Icons.emoji_events_rounded, 'Tournoi'),
                     const Expanded(child: SizedBox()),
                     _item(3, Icons.groups_rounded, 'Amis'),
                     _item(4, Icons.person_rounded, 'Profil'),
@@ -204,6 +206,14 @@ class _AppDrawer extends StatelessWidget {
           child: ListView(padding: const EdgeInsets.all(16), children: [
             const Text('Menu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 14),
+            ListTile(
+              tileColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF182238) : const Color(0xFFFFF4DC),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              leading: Icon(Icons.swap_horiz_rounded, color: inkOf(context)),
+              title: const Text('Changer de profil', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+              onTap: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const ProfileChoiceScreen()), (_) => false),
+            ),
+            const SizedBox(height: 8),
             _t(context, Icons.sports_esports_rounded, 'Jeux', () => const _Framed('Jeux', GamesHub())),
             _t(context, Icons.emoji_events_rounded, 'Tournois', () => const TournamentsScreen()),
             _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
@@ -284,18 +294,6 @@ class Dashboard extends StatelessWidget {
         ),
       );
 
-  Widget _stat(BuildContext c, String l, double v, Color col, {bool money = true}) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-          decoration: BoxDecoration(color: surfaceOf(c), borderRadius: BorderRadius.circular(14), border: Border(top: BorderSide(color: col, width: 3)), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .06), blurRadius: 10, offset: const Offset(0, 4))]),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            FittedBox(fit: BoxFit.scaleDown, child: m.Text(money ? usd(v) : v.toInt().toString(), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: col))),
-          ]),
-        ),
-      );
-
   Widget _gold(String t, IconData i, VoidCallback f) => Expanded(
         child: SizedBox(
           height: 48,
@@ -318,23 +316,11 @@ class Dashboard extends StatelessWidget {
           const Center(child: OffimoLogo(size: 96)),
           const SizedBox(height: 4),
           Center(
-            child: Text('${tr('Salut')}, ${appState.username}',
+            child: Text('${tr('Bonjour')} ${appState.username}',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: inkOf(context))),
           ),
           const SizedBox(height: 12),
           _BalanceCard(onDeposit: () => go(context, const MoneyScreen(deposit: true))),
-          const SizedBox(height: 12),
-          Row(children: [
-            _stat(context, 'Dépôt', appState.deposit, const Color(0xFF2563EB)),
-            const SizedBox(width: 10),
-            _stat(context, 'Gains', appState.winnings, const Color(0xFF16A34A)),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            _stat(context, 'Bonus', appState.bonus, const Color(0xFFF59E0B)),
-            const SizedBox(width: 10),
-            _stat(context, 'Équipe active', appState.activeRefs.toDouble(), const Color(0xFF9333EA), money: false),
-          ]),
           if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
           const SizedBox(height: 12),
           const AssistantCard(),
@@ -1156,6 +1142,214 @@ class _SupportState extends State<SupportScreen> {
                   child: Text((h['from_admin'] == true ? 'Service client : ' : '') + (h['body'] as String)),
                 ),
               ),
+          ]),
+        ),
+      );
+}
+
+
+// ───────────────────────── Accueil Affiliation ─────────────────────────
+
+class AffDashboard extends StatefulWidget {
+  const AffDashboard({super.key});
+  @override
+  State<AffDashboard> createState() => _AffDashState();
+}
+
+class _AffDashState extends State<AffDashboard> {
+  int _tab = 0;
+
+  Widget _stat(BuildContext c, String l, String v, Color col) => Expanded(
+        child: Container(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .07), blurRadius: 12, offset: const Offset(0, 5))]),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              color: surfaceOf(c),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(height: 4, color: col),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(l, style: const TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+                    const SizedBox(height: 6),
+                    FittedBox(fit: BoxFit.scaleDown, child: m.Text(v, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: inkOf(c)))),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: appState,
+        builder: (_, __) {
+          final link = 'https://offimo.app/r/${appState.referralCode}';
+          return Page2(children: [
+            const Center(child: OffimoLogo(size: 100)),
+            const SizedBox(height: 4),
+            Center(child: Text('${tr('Salut')}, ${appState.username}', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: inkOf(context)))),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF97316), Color(0xFFFBBF24)]),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [BoxShadow(color: const Color(0xFFF97316).withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 8))]),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Solde total', style: TextStyle(color: Colors.white, fontSize: 14)),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(usd(appState.total), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900))),
+                      Text('${tr('Gains')} : ${usd(appState.winnings)}', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                    ]),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(20)),
+                    child: const Text('👑 Affiliation', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF111111))),
+                  ),
+                ]),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 56,
+                      child: FilledButton(
+                        onPressed: () => go(context, const MoneyScreen(deposit: false, affiliation: true)),
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF111111), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                        child: const FittedBox(child: Text('Retirer', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 56,
+                      child: FilledButton(
+                        onPressed: () => copyText(context, link),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                        child: const FittedBox(child: Text('Partager mon lien', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15))),
+                      ),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              _stat(context, 'Gains', usd(appState.winnings), const Color(0xFF14B8A6)),
+              const SizedBox(width: 12),
+              _stat(context, 'Équipe active', '${appState.activeRefs}', const Color(0xFFEAB308)),
+            ]),
+            if (!appState.unlocked) ...[const SizedBox(height: 14), const _ActivationCard()],
+            const SizedBox(height: 14),
+            _ActivityCard(tab: _tab, onTab: (i) => setState(() => _tab = i)),
+            const SizedBox(height: 14),
+            const _AssistantStrip(),
+          ]);
+        },
+      );
+}
+
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({required this.tab, required this.onTab});
+  final int tab;
+  final ValueChanged<int> onTab;
+  static const _series = [
+    [0.12, 0.35, 0.8, 0.25, 0.85, 0.3],
+    [0.3, 0.5, 0.45, 0.7, 0.6, 0.9],
+    [0.2, 0.4, 0.55, 0.65, 0.8, 0.95],
+  ];
+  static const _labels = [
+    ['08h', '10h', '12h', '15h', '18h', '21h'],
+    ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'],
+    ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'],
+  ];
+  Widget _chip(int i, String t) => GestureDetector(
+        onTap: () => onTab(i),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          margin: const EdgeInsets.only(left: 4),
+          decoration: BoxDecoration(color: tab == i ? const Color(0xFFF97316) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
+          child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tab == i ? Colors.white : const Color(0xFF64748B))),
+        ),
+      );
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: surfaceOf(context), borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .07), blurRadius: 12, offset: const Offset(0, 5))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.show_chart_rounded, color: Color(0xFF14B8A6)),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Activité du jour', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17))),
+            _chip(0, 'Jour'),
+            _chip(1, 'Semaine'),
+            _chip(2, 'Mois'),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Exemple illustratif', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+          const SizedBox(height: 8),
+          SizedBox(height: 130, width: double.infinity, child: CustomPaint(painter: _CurvePainter(_series[tab], _labels[tab]))),
+        ]),
+      );
+}
+
+class _CurvePainter extends CustomPainter {
+  _CurvePainter(this.v, this.labels);
+  final List<double> v;
+  final List<String> labels;
+  @override
+  void paint(Canvas c, Size s) {
+    final h = s.height - 22, dx = s.width / (v.length - 1);
+    final pts = [for (var i = 0; i < v.length; i++) Offset(i * dx, 8 + (1 - v[i]) * (h - 14))];
+    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (var i = 1; i < pts.length; i++) {
+      final p = pts[i - 1], q = pts[i], mx = (p.dx + q.dx) / 2;
+      path.cubicTo(mx, p.dy, mx, q.dy, q.dx, q.dy);
+    }
+    final fill = Path.from(path)..lineTo(pts.last.dx, h)..lineTo(pts.first.dx, h)..close();
+    c.drawPath(fill, Paint()..color = const Color(0xFFF97316).withValues(alpha: .12));
+    c.drawPath(path, Paint()..color = const Color(0xFFF97316)..style = PaintingStyle.stroke..strokeWidth = 3);
+    for (var i = 0; i < pts.length; i++) {
+      c.drawCircle(pts[i], 4, Paint()..color = v[i] > .6 ? const Color(0xFF16A34A) : (v[i] > .35 ? const Color(0xFFF97316) : const Color(0xFFDC2626)));
+      final tp = TextPainter(text: TextSpan(text: labels[i], style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))), textDirection: TextDirection.ltr)..layout();
+      tp.paint(c, Offset((pts[i].dx - tp.width / 2).clamp(0, s.width - tp.width), s.height - 14));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CurvePainter o) => o.v != v;
+}
+
+class _AssistantStrip extends StatelessWidget {
+  const _AssistantStrip();
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => go(context, const AssistantScreen()),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF0B1B3F), Color(0xFF1E3A8A)]), borderRadius: BorderRadius.circular(20)),
+          child: Row(children: [
+            Container(width: 46, height: 46, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.smart_toy_rounded, color: Color(0xFF0B1B3F))),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('ASSISTANT OFFIMO', style: TextStyle(color: Color(0xFF93C5FD), fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                Text('${tr('Je suis ton assistant')}, ${appState.username}.', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                const Text('Pose-moi toutes tes questions sur la plateforme.', style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF0EA5E9)]), borderRadius: BorderRadius.circular(20)),
+              child: const Text('💬 Préoccupation', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+            ),
           ]),
         ),
       );

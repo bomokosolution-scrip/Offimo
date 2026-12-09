@@ -220,6 +220,18 @@ const Map<String, List<String>> kTr = {
   'Saisissez le code à 6 chiffres.': ['Enter the 6-digit code.', 'Koma code ya motango 6.'],
   'Profil activé ! Bonus de 3 \$ crédité.': ['Profile activated! \$3 bonus credited.', 'Profil ekomisami! Bonus ya 3 \$ ezali.'],
   'Copier': ['Copy', 'Kopia'],
+  'Bonjour': ['Hello', 'Mbote'],
+  'Je suis ton assistant': ['I am your assistant', 'Nazali assistant na yo'],
+  'Changer de profil': ['Switch profile', 'Bongola profil'],
+  'Tournoi': ['Tournament', 'Tournoi'],
+  'Équipe active': ['Active team', 'Lisanga ya bomoi'],
+  'Partager mon lien': ['Share my link', 'Kabola lien na ngai'],
+  'Activité du jour': ['Today's activity', 'Mosala ya mokolo'],
+  'Exemple illustratif': ['Illustrative example', 'Ndakisa kaka'],
+  'Jour': ['Day', 'Mokolo'],
+  'Semaine': ['Week', 'Pɔsɔ'],
+  'Mois': ['Month', 'Sanza'],
+  'Préoccupation': ['Question', 'Mituna'],
 };
 
 String tr(String fr) {

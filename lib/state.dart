@@ -106,6 +106,7 @@ class AppState extends ChangeNotifier {
   double get total => deposit + winnings + bonus;
   bool activated = false, hasPlayed = false, isAdmin = false, showFc = false, unlocked = false;
   int invites = 0, credits = 0, boardTheme = 0;
+  String profile = 'aff'; // 'aff' | 'dames' | 'ludo'
   double giftPct = 0, houseRate = .12;
   String levelName = 'Bronze';
   String? nextLevel;
@@ -126,7 +127,16 @@ class AppState extends ChangeNotifier {
       dark = p.getBool('dark') ?? false;
       lang = p.getString('lang') ?? 'fr';
       showFc = p.getBool('showFc') ?? false;
+      profile = p.getString('profile') ?? 'aff';
       notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setProfile(String v) async {
+    profile = v;
+    notifyListeners();
+    try {
+      (await SharedPreferences.getInstance()).setString('profile', v);
     } catch (_) {}
   }
 

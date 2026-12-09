@@ -43,7 +43,8 @@ Widget _needLive() => const Padding(
 // ───────────────────────── Tournois ─────────────────────────
 
 class TournamentsScreen extends StatefulWidget {
-  const TournamentsScreen({super.key});
+  const TournamentsScreen({super.key, this.embedded = false});
+  final bool embedded;
   @override
   State<TournamentsScreen> createState() => _TournamentsState();
 }
@@ -185,7 +186,7 @@ class _TournamentsState extends State<TournamentsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tournois')),
+        appBar: widget.embedded ? null : AppBar(title: const Text('Tournois')),
         body: !Backend.enabled
             ? _needLive()
             : _loading

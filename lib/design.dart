@@ -125,8 +125,10 @@ class _Die extends StatelessWidget {
 class ProfileChoiceScreen extends StatelessWidget {
   const ProfileChoiceScreen({super.key});
 
-  void _enter(BuildContext c, {int tab = 0, Widget? open}) =>
-      Navigator.pushAndRemoveUntil(c, fadeRoute(HomeShell(tab: tab, open: open)), (_) => false);
+  void _enter(BuildContext c, {String p = 'aff', Widget? open}) {
+    appState.setProfile(p);
+    Navigator.pushAndRemoveUntil(c, fadeRoute(HomeShell(open: open)), (_) => false);
+  }
 
   Widget _games() => Scaffold(appBar: AppBar(title: const Text('Jeux')), body: const GamesHub());
 
@@ -174,28 +176,28 @@ class ProfileChoiceScreen extends StatelessWidget {
             Center(
               child: _card(context,
                   grad: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFF7CC), Color(0xFFF5E3A8), Color(0xFFD9B96A)]),
-                  onTap: () => _enter(context, tab: 1),
+                  onTap: () => _enter(context),
                   child: Column(children: [
                     const Icon(Icons.workspace_premium_rounded, size: 50, color: Color(0xFF8A6D1B)),
                     const Text('AFFILIATION', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF8A6D1B))),
                     const Text('Gagnez avec vos filleuls', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF111111))),
                     const SizedBox(height: 6),
-                    _btn('Ouvrir', const [Color(0xFFC9A84C), Color(0xFF8A6D1B)], () => _enter(context, tab: 1)),
+                    _btn('Ouvrir', const [Color(0xFFC9A84C), Color(0xFF8A6D1B)], () => _enter(context)),
                   ])),
             ),
             Center(
               child: _card(context,
-                  onTap: () => _enter(context, open: _games()),
+                  onTap: () => _enter(context, p: 'dames'),
                   child: Column(children: [
                     const Text('JEU DE DAMES 10x10', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF065F2E))),
                     const SizedBox(height: 10),
                     ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/images/damier_profil.jpg', height: 150, fit: BoxFit.cover)),
-                    _btn('Ouvrir', const [Color(0xFF22B45A), Color(0xFF0E7A3D)], () => _enter(context, open: _games())),
+                    _btn('Ouvrir', const [Color(0xFF22B45A), Color(0xFF0E7A3D)], () => _enter(context, p: 'dames')),
                   ])),
             ),
             Center(
               child: _card(context,
-                  onTap: () => _enter(context, open: _games()),
+                  onTap: () => _enter(context, p: 'ludo', open: _games()),
                   child: Column(children: [
                     const Text('JEU DE LUDO', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFE85D00))),
                     const SizedBox(height: 10),
@@ -205,7 +207,7 @@ class ProfileChoiceScreen extends StatelessWidget {
                       decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA16207), Color(0xFF8B5A2B)])),
                       child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [_Die(5), SizedBox(width: 14), _Die(6)]),
                     ),
-                    _btn('Ouvrir', const [Color(0xFFFF9A2A), Color(0xFFFF7A00)], () => _enter(context, open: _games())),
+                    _btn('Ouvrir', const [Color(0xFFFF9A2A), Color(0xFFFF7A00)], () => _enter(context, p: 'ludo', open: _games())),
                   ])),
             ),
             const Center(child: Text('Ensemble vers un avenir meilleur.', style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF1E3A5F)))),
