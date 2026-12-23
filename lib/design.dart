@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'core.dart';
 import 'games.dart' show GamesHub;
+import 'boutique.dart';
 import 'shell.dart' show HomeShell, MoneyScreen;
 
 const _kOrange = Color(0xFFF59E0B);
@@ -126,8 +127,12 @@ class ProfileChoiceScreen extends StatelessWidget {
   const ProfileChoiceScreen({super.key});
 
   void _enter(BuildContext c, {String p = 'aff', Widget? open}) {
+    if ((p == 'aff' || p == 'shop') && !appState.unlocked) {
+      Navigator.push(c, fadeRoute(ActivationScreen(then: p)));
+      return;
+    }
     appState.setProfile(p);
-    Navigator.pushAndRemoveUntil(c, fadeRoute(HomeShell(open: open)), (_) => false);
+    Navigator.pushAndRemoveUntil(c, fadeRoute(p == 'shop' ? const BoutiqueShell() : HomeShell(open: open)), (_) => false);
   }
 
   Widget _games() => Scaffold(appBar: AppBar(title: const Text('Jeux')), body: const GamesHub());
@@ -187,6 +192,18 @@ class ProfileChoiceScreen extends StatelessWidget {
             ),
             Center(
               child: _card(context,
+                  grad: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFBCFE8), Color(0xFFC4B5FD)]),
+                  onTap: () => _enter(context, p: 'shop'),
+                  child: Column(children: [
+                    const Icon(Icons.shopping_bag_rounded, size: 46, color: Color(0xFF7C3AED)),
+                    const Text('BOUTIQUE OFFIMO', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF6D28D9))),
+                    const Text('Produits digitaux : ebooks, formations, templates', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF111111))),
+                    const SizedBox(height: 6),
+                    _btn('Ouvrir', const [Color(0xFFEC4899), Color(0xFF8B5CF6)], () => _enter(context, p: 'shop')),
+                  ])),
+            ),
+            Center(
+              child: _card(context,
                   onTap: () => _enter(context, p: 'dames'),
                   child: Column(children: [
                     const Text('JEU DE DAMES 10x10', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF065F2E))),
@@ -219,7 +236,8 @@ class ProfileChoiceScreen extends StatelessWidget {
 // ───────────────────────── Activation du profil ─────────────────────────
 
 class ActivationScreen extends StatefulWidget {
-  const ActivationScreen({super.key});
+  const ActivationScreen({super.key, this.then});
+  final String? then; // profil à ouvrir après activation ('aff' ou 'shop')
   @override
   State<ActivationScreen> createState() => _ActivationScreenState();
 }
@@ -302,18 +320,34 @@ class _ActivationScreenState extends State<ActivationScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     showMsg(context, err ?? 'Profil activé ! Bonus de 3 \$ crédité.', error: err != null);
-    if (err == null) Navigator.pop(context);
+    if (err == null) {
+      if (widget.then == null) {
+        Navigator.pop(context);
+      } else {
+        enterProfile(context, widget.then!);
+      }
+    }
   }
 
-  Widget _pay1(String label, Color c) => GestureDetector(
+  Widget _pay1(String label, Color c, String? asset) => GestureDetector(
         onTap: () {
           setState(() => _pay = label);
           if (appState.deposit < appState.activationFee) go(context, const MoneyScreen(deposit: true));
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(7), border: _pay == label ? Border.all(color: const Color(0xFF2563EB), width: 3) : null, boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3))]),
-          child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+          width: 104,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: _pay == label ? c : const Color(0xFFE2E8F0), width: _pay == label ? 2.5 : 1), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3))]),
+          child: Column(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: asset != null
+                  ? Image.asset(asset, width: 56, height: 56, fit: BoxFit.contain)
+                  : Container(width: 56, height: 56, color: c, alignment: Alignment.center, child: const Text('₮', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900))),
+            ),
+            const SizedBox(height: 6),
+            Text(label, textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF111827))),
+          ]),
         ),
       );
 
@@ -346,8 +380,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
                             decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE98A), Color(0xFFC9A84C)]), borderRadius: BorderRadius.circular(4)),
                             child: const Text('★ OFFRE ★', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF8A6D1B)))),
                         const SizedBox(height: 6),
-                        const Text('MONTANT\nD’ACTIVATION :', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF111111), height: 1.1)),
-                        FittedBox(child: Text(usd(appState.activationFee), style: const TextStyle(fontSize: 54, fontWeight: FontWeight.w900, color: Color(0xFFB8860B)))),
+                        const Text('MONTANT\nD’ACTIVATION :', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF3B2A00), height: 1.1)),
+                        FittedBox(child: Text(usd(appState.activationFee), style: const TextStyle(fontSize: 54, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFF5B4308), blurRadius: 6, offset: Offset(0, 2))]))),
                       ]),
                     ),
                   ),
@@ -368,36 +402,49 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   const Center(child: Text('MOYENS DE PAIEMENT', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E3A5F), letterSpacing: .5))),
                   const SizedBox(height: 10),
                   Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                    _pay1('Airtel Money', const Color(0xFFE40000)),
-                    _pay1('M-Pesa', const Color(0xFF22B45A)),
-                    _pay1('Orange Money', const Color(0xFFFF7A00)),
-                    _pay1('USDT', const Color(0xFF1E6FD9)),
-                    _pay1('TBP', const Color(0xFF0E9AA8)),
+                    _pay1('M-Pesa', const Color(0xFFE60000), 'assets/pay/mpesa.png'),
+                    _pay1('Orange Money', const Color(0xFFFF7A00), 'assets/pay/orange.png'),
+                    _pay1('Airtel Money', const Color(0xFFE40000), 'assets/pay/airtel.png'),
+                    _pay1('Afrimoney', const Color(0xFF9F2272), 'assets/pay/afrimoney.png'),
+                    _pay1('USDT', const Color(0xFF26A17B), null),
                   ]),
                   const SizedBox(height: 18),
-                  const Text('Saisissez votre code de confirmation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF111111))),
+                  const Text('Code de confirmation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF111111))),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE6C87A)), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 12, offset: Offset(0, 5))]),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_sent ? 'L’entreprise vous a envoyé un code d’activation à l’adresse $_masked.' : 'Envoi du code à l’adresse $_masked…', style: const TextStyle(fontSize: 12, color: Color(0xFF111111), height: 1.4)),
-                      const SizedBox(height: 8),
+                      Row(children: [
+                        const Icon(Icons.mark_email_read_rounded, color: Color(0xFFB8860B), size: 22),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(_sent ? 'Un code à 6 chiffres a été envoyé à $_masked' : 'Envoi du code à $_masked', style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155), height: 1.35))),
+                      ]),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: _c,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 6, color: Color(0xFF111111)),
-                        decoration: const InputDecoration(counterText: '', hintText: 'Code de confirmation'),
+                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 10, color: Color(0xFF111111)),
+                        decoration: InputDecoration(
+                            counterText: '',
+                            filled: true,
+                            fillColor: const Color(0xFFFFF8E1),
+                            hintText: '• • • • • •',
+                            hintStyle: const TextStyle(fontSize: 22, letterSpacing: 6, color: Color(0xFFCBB26A)),
+                            contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE6C87A))),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE6C87A))),
+                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFB8860B), width: 2))),
                       ),
-                      if (_err != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_err!, style: const TextStyle(color: kErr, fontSize: 13))),
+                      if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: const TextStyle(color: kErr, fontSize: 13))),
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
                           onPressed: (_left == 0 && !_busy) ? _send : null,
                           icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: Text(_left > 0 ? 'Nous pourrons renvoyer un code dans 00:${_left.toString().padLeft(2, '0')}' : 'Renvoyer le code', style: const TextStyle(fontSize: 11)),
+                          label: Text(_left > 0 ? 'Renvoyer dans 00:${_left.toString().padLeft(2, '0')}' : 'Renvoyer le code', style: const TextStyle(fontSize: 12)),
                         ),
                       ),
                     ]),
@@ -423,4 +470,10 @@ class _ActivationScreenState extends State<ActivationScreen> {
           ),
         ),
       );
+}
+
+/// Ouvre un profil déjà autorisé (après activation).
+void enterProfile(BuildContext c, String p) {
+  appState.setProfile(p);
+  Navigator.pushAndRemoveUntil(c, fadeRoute(p == 'shop' ? const BoutiqueShell() : const HomeShell()), (_) => false);
 }

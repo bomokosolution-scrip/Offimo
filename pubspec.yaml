@@ -35,6 +35,7 @@ flutter:
     - assets/images/offimo_logo.jpg
     - assets/images/damier_profil.jpg
     - assets/sounds/
+    - assets/pay/
 
 flutter_launcher_icons:
   android: true

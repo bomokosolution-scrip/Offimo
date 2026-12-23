@@ -433,6 +433,20 @@ class _FriendsState extends State<FriendsTab> {
     return RefreshIndicator(
       onRefresh: _load,
       child: Page2(children: [
+        Panel(
+          child: Row(children: [
+            const Icon(Icons.groups_rounded, size: 30, color: kGold),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Taille de l’équipe', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                Text('${appState.network.where((x) => x.gen == 1).length} directs · ${appState.network.where((x) => x.gen == 2).length} en génération 2 · ${appState.network.where((x) => x.gen == 3).length} en génération 3', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              ]),
+            ),
+            Text('${appState.network.length}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 26, color: kGold)),
+          ]),
+        ),
+        const SizedBox(height: 12),
         Row(children: [
           Expanded(child: TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom d’utilisateur de votre ami', prefixIcon: Icon(Icons.person_add_alt_1_rounded)))),
           const SizedBox(width: 8),

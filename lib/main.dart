@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart' hide Text;
 
 import 'auth.dart';
+import 'boutique.dart';
 import 'core.dart';
 import 'design.dart';
 import 'push.dart';
@@ -28,7 +29,7 @@ class OffimoApp extends StatelessWidget {
         theme: buildTheme(webFonts: webFonts),
         darkTheme: buildTheme(dark: true),
         themeMode: appState.dark ? ThemeMode.dark : ThemeMode.light,
-        home: SplashScreen(next: Backend.signedIn ? const HomeShell() : const OnboardingScreen()),
+        home: SplashScreen(next: Backend.signedIn ? (appState.profile == 'shop' ? const BoutiqueShell() : const HomeShell()) : const OnboardingScreen()),
       ));
 }
 

@@ -58,7 +58,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   bool get _aff => appState.profile == 'aff';
-  List<String> get _titles => ['', _aff ? 'Réseau' : 'Tournois', '', 'Amis', 'Profil'];
+  List<String> get _titles => ['', _aff ? 'Réseau' : 'Tournois', '', _aff ? 'Portefeuille' : 'Amis', 'Profil'];
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +66,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _aff ? const AffDashboard() : const Dashboard(),
       _aff ? const AffiliateTab() : const TournamentsScreen(embedded: true),
       const SizedBox.shrink(),
-      const FriendsTab(),
+      _aff ? const WalletTab() : const FriendsTab(),
       const ProfileTab(),
     ];
     return Scaffold(
@@ -146,7 +146,7 @@ class _BottomNav extends StatelessWidget {
                     _item(0, Icons.home_rounded, 'Accueil'),
                     aff ? _item(1, Icons.hub_rounded, 'Réseau') : _item(1, Icons.emoji_events_rounded, 'Tournoi'),
                     const Expanded(child: SizedBox()),
-                    _item(3, Icons.groups_rounded, 'Amis'),
+                    aff ? _item(3, Icons.account_balance_wallet_rounded, 'Portefeuille') : _item(3, Icons.groups_rounded, 'Amis'),
                     _item(4, Icons.person_rounded, 'Profil'),
                   ]),
                 ),
@@ -215,6 +215,7 @@ class _AppDrawer extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             _t(context, Icons.sports_esports_rounded, 'Jeux', () => const _Framed('Jeux', GamesHub())),
+            _t(context, Icons.groups_rounded, 'Amis', () => const _Framed('Amis', FriendsTab())),
             _t(context, Icons.emoji_events_rounded, 'Tournois', () => const TournamentsScreen()),
             _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
             _t(context, Icons.notifications_none_rounded, 'Notifications', () => const NotificationsScreen()),
@@ -903,37 +904,38 @@ class AffiliateTab extends StatelessWidget {
                   Row(children: [
                     Expanded(child: PButton('Copier le code', () => copyText(context, code), icon: Icons.copy_rounded, outlined: true, dark: true)),
                     const SizedBox(width: 10),
-                    Expanded(child: PButton('Copier le lien', () => copyText(context, link), icon: Icons.link_rounded)),
+                    Expanded(child: PButton('Partager le lien', () => showShareLink(context, link, code), icon: Icons.share_rounded)),
                   ]),
                 ]),
               ),
               const SizedBox(height: 14),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text('Solde d’affiliation : ${usd(appState.bonus)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-                    TextButton(onPressed: () => go(context, const MoneyScreen(deposit: false, affiliation: true)), child: const Text('Retirer')),
-                  ]),
-                  const SizedBox(height: 4),
+                  const Text('Comment gagner ?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  const SizedBox(height: 6),
                   const Text(
-                      'Par activation (15 \$) : 3 \$ pour le filleul, 7 \$ pour vous (génération 1), 2 \$ (génération 2), 1 \$ (génération 3). Les gains sont versés automatiquement quand votre profil est activé. Retrait minimum : 15 \$.',
-                      style: TextStyle(fontSize: 12.5, height: 1.4)),
+                      '1. Partagez votre lien ou votre code de parrainage.\n'
+                      '2. Votre filleul s’inscrit et active son profil (15 \$).\n'
+                      '3. Vous gagnez : 7 \$ (génération 1), 2 \$ (génération 2), 1 \$ (génération 3).\n'
+                      '4. Plus vous avez de filleuls actifs, plus votre niveau et votre pourcentage augmentent.\n'
+                      'Retrait minimum : 15 \$ (depuis Accueil → Retirer).',
+                      style: TextStyle(fontSize: 12.5, height: 1.5)),
                 ]),
               ),
               if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
               const SizedBox(height: 12),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Niveau ${appState.levelName} · ${appState.levelRate} %', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text('Niveau ${lvlLabel(appState.levelName)} · ${appState.levelRate} %', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   const SizedBox(height: 4),
                   Text(
                       appState.nextLevel == null
                           ? 'Niveau maximum atteint 🎉 · ${appState.activeRefs} filleuls actifs'
-                          : '${appState.activeRefs} filleul(s) actif(s) · prochain niveau ${appState.nextLevel} : encore ${appState.levelNeed}',
+                          : '${appState.activeRefs} filleul(s) actif(s) · prochain niveau ${lvlLabel(appState.nextLevel!)} : encore ${appState.levelNeed}',
                       style: const TextStyle(fontSize: 13)),
                   const SizedBox(height: 8),
                   Text(
-                      'Niveaux : Bronze 10 % · Argent (25 actifs) 15 % · Or (75) 20 % · Platine (150) 25 %. Le taux s\'applique à la part d\'OFFIMO sur les gains de vos invités : votre profit actuel est de ${(appState.giftPct * 100).toStringAsFixed(1)} % de leurs gains.\n'
+                      'Niveaux : Zéro 10 % · Argent (25 actifs) 15 % · Or (75) 20 % · Platine (150) 25 %. Le taux s\'applique à la part d\'OFFIMO sur les gains de vos invités : votre profit actuel est de ${(appState.giftPct * 100).toStringAsFixed(1)} % de leurs gains.\n'
                       'Invitations directes : ${appState.invites} · 16 = affiliation débloquée + 1 tournoi sans miser · 32 = 2 · 64 = 4 · 128 = 8. Disponibles : ${appState.credits}.',
                       style: const TextStyle(fontSize: 12.5, height: 1.4)),
                 ]),
@@ -1191,6 +1193,8 @@ class _AffDashState extends State<AffDashboard> {
             const Center(child: OffimoLogo(size: 100)),
             const SizedBox(height: 4),
             Center(child: Text('${tr('Salut')}, ${appState.username}', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: inkOf(context)))),
+            if (appState.unlocked)
+              const Center(child: Padding(padding: EdgeInsets.only(top: 4), child: Text('✅ Profil actif', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF16A34A))))),
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(18),
@@ -1230,7 +1234,7 @@ class _AffDashState extends State<AffDashboard> {
                     child: SizedBox(
                       height: 56,
                       child: FilledButton(
-                        onPressed: () => copyText(context, link),
+                        onPressed: () => showShareLink(context, link, appState.referralCode),
                         style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                         child: const FittedBox(child: Text('Partager mon lien', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15))),
                       ),
@@ -1241,9 +1245,9 @@ class _AffDashState extends State<AffDashboard> {
             ),
             const SizedBox(height: 14),
             Row(children: [
-              _stat(context, 'Gains', usd(appState.winnings), const Color(0xFF14B8A6)),
+              _stat(context, 'Retrait total', usd(-[for (final t in appState.txs) if (t.kind == 'Retrait') t.amount].fold<double>(0, (a, b) => a + b)), const Color(0xFF14B8A6)),
               const SizedBox(width: 12),
-              _stat(context, 'Équipe active', '${appState.activeRefs}', const Color(0xFFEAB308)),
+              _stat(context, 'Revenu journalier', usd([for (final t in appState.txs) if (t.kind == 'Bonus' && t.amount > 0 && t.date.day == DateTime.now().day && t.date.month == DateTime.now().month) t.amount].fold<double>(0, (a, b) => a + b)), const Color(0xFFEAB308)),
             ]),
             if (!appState.unlocked) ...[const SizedBox(height: 14), const _ActivationCard()],
             const SizedBox(height: 14),
@@ -1272,8 +1276,8 @@ class _ActivityCard extends StatelessWidget {
   Widget _chip(int i, String t) => GestureDetector(
         onTap: () => onTab(i),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          margin: const EdgeInsets.only(left: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+          margin: const EdgeInsets.only(right: 6),
           decoration: BoxDecoration(color: tab == i ? const Color(0xFFF97316) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
           child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tab == i ? Colors.white : const Color(0xFF64748B))),
         ),
@@ -1284,17 +1288,15 @@ class _ActivityCard extends StatelessWidget {
         decoration: BoxDecoration(color: surfaceOf(context), borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .07), blurRadius: 12, offset: const Offset(0, 5))]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            const Icon(Icons.show_chart_rounded, color: Color(0xFF14B8A6)),
-            const SizedBox(width: 8),
-            const Expanded(child: Text('Activité du jour', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17))),
-            _chip(0, 'Jour'),
-            _chip(1, 'Semaine'),
-            _chip(2, 'Mois'),
+            const Icon(Icons.show_chart_rounded, color: Color(0xFF14B8A6), size: 20),
+            const SizedBox(width: 6),
+            const Expanded(child: Text('Activité du jour', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5))),
+            const Text('Exemple', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
           ]),
-          const SizedBox(height: 4),
-          const Text('Exemple illustratif', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
           const SizedBox(height: 8),
-          SizedBox(height: 130, width: double.infinity, child: CustomPaint(painter: _CurvePainter(_series[tab], _labels[tab]))),
+          Row(children: [_chip(0, 'Jour'), _chip(1, 'Semaine'), _chip(2, 'Mois')]),
+          const SizedBox(height: 10),
+          SizedBox(height: 105, width: double.infinity, child: CustomPaint(painter: _CurvePainter(_series[tab], _labels[tab]))),
         ]),
       );
 }
@@ -1354,3 +1356,29 @@ class _AssistantStrip extends StatelessWidget {
         ),
       );
 }
+
+
+String lvlLabel(String n) => n == 'Bronze' ? 'Zéro' : n;
+
+void showShareLink(BuildContext c, String link, String code) => showDialog<void>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: const Text('Partager mon lien'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Envoyez ce lien à vos amis : ils s’inscrivent avec votre code.', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
+            child: SelectableText(link, style: const TextStyle(fontSize: 13, color: Color(0xFF111111), fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(height: 8),
+          m.Text('${tr('Code')} : $code', style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => copyText(c, code), child: const Text('Copier le code')),
+          FilledButton.icon(onPressed: () { copyText(c, link); Navigator.pop(d); }, icon: const Icon(Icons.copy_rounded, size: 18), label: const Text('Copier le lien')),
+        ],
+      ),
+    );
