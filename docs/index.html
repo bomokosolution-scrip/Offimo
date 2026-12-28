@@ -247,12 +247,14 @@ async function userModal(id,name,u){
    <p class="mut">${h(u.email)} · ${h(u.phone||'sans téléphone')} · parrain : ${h(u.referrer||'—')} · inscrit le ${dt(u.created_at)}</p>
    <div class="grid" style="margin-bottom:12px">${card('Dépôt',usd(u.deposit))}${card('Gains',usd(u.winnings))}${card('Bonus',usd(u.bonus))}</div>
    <div class="row"><button class="btn sm ${u.blocked?'ok':'err'}" id="bl">${u.blocked?'Débloquer':'Bloquer'} le compte</button>
-   ${ME.role==='super'?'<button class="btn sm alt" id="adj">Ajuster un solde</button><button class="btn sm alt" id="edu">Modifier</button><button class="btn sm err" id="del">Supprimer</button>':''}<button class="btn sm alt" onclick="closeModal()">Fermer</button></div>
+   ${ME.role==='super'?'<button class="btn sm ok" id="act">Activer le profil</button><button class="btn sm alt" id="adj">Ajuster un solde</button><button class="btn sm alt" id="edu">Modifier</button><button class="btn sm err" id="del">Supprimer</button>':''}<button class="btn sm alt" onclick="closeModal()">Fermer</button></div>
    <b>Filleuls directs (${d.network.length})</b><div class="mut">${d.network.map(n=>h(n.username)+(n.activated?' ✓':'')).join(', ')||'—'}</div>
    <b style="display:block;margin-top:10px">Retraits</b><div class="mut">${d.withdrawals.map(w=>usd(w.amount)+' '+h(w.status)+' ('+h(w.source)+')').join(' · ')||'—'}</div>
    <b style="display:block;margin-top:10px">Dernières opérations</b><div class="wrap"><table>${d.tx.map(t=>`<tr><td>${dt(t.created_at)}</td><td>${h(t.kind)}</td><td>${h(t.label)}</td><td><b>${usd(t.amount)}</b></td></tr>`).join('')}</table></div>`);
   $('#bl').onclick=async()=>{const r=prompt('Motif du '+(u.blocked?'déblocage':'blocage')+' :');if(!r)return;
     if(await act('admin_set_blocked',{p_id:id,p_blocked:!u.blocked,p_reason:r})){closeModal();pUsers()}};
+  if($('#act'))$('#act').onclick=async()=>{const r=prompt('Activer le profil de '+name+' sans paiement. Motif :');if(!r)return;
+    if(await act('admin_activate_user',{p_id:id,p_reason:r},'Profil activé.')){closeModal();pUsers()}};
   if($('#edu'))$('#edu').onclick=()=>{modal(`<h3>Modifier ${h(name)}</h3><div class="f">
     <div><label>Nom d’utilisateur</label><input id="eun" value="${h(name)}"></div>
     <div><label>Téléphone</label><input id="eup" value="${h(u.phone||'')}"></div></div>
@@ -328,6 +330,8 @@ const LBL={fc_per_usd:'Taux : FC pour 1 $',house_rate:'Commission des duels (0.1
 async function pSet(){
   const r=(await rpc('admin_settings')).filter(x=>LBL[x.key]);
   $('#view').innerHTML=`<div class="card" style="max-width:560px">`+r.map(x=>`<div class="row"><label style="flex:1 1 260px">${LBL[x.key]}</label><input style="width:120px" data-k="${x.key}" type="number" step="any" value="${x.value}"><button class="btn sm" data-s="${x.key}">Enregistrer</button></div>`).join('')+'</div>';
+  try{const cs=await rpc('admin_activation_codes');$('#view').insertAdjacentHTML('beforeend',`<div class="card" style="max-width:560px;margin-top:16px"><b>Codes d’activation</b><p class="mut">Après paiement, remettez un code au joueur : il le saisit dans l’application pour activer son profil.</p><div class="row"><input id="ncn" type="number" min="1" max="100" value="5" style="width:90px"><button class="btn sm" id="ngc">Générer</button></div><div class="wrap"><table>${cs.map(c=>`<tr><td><b>${h(c.code)}</b></td><td>${c.used_at?'utilisé par '+h(c.used_by_name||'?')+' · '+dt(c.used_at):'<span style="color:var(--ok)">disponible</span>'}</td></tr>`).join('')||'<tr><td>Aucun code.</td></tr>'}</table></div></div>`);
+    $('#ngc').onclick=async()=>{if(await act('admin_generate_codes',{p_count:parseInt($('#ncn').value)||1},'Codes générés.'))pSet()}}catch(e){}
   $('#view').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const k=b.dataset.s;if(await act('admin_set_setting',{p_key:k,p_value:parseFloat($('[data-k="'+k+'"]').value)},'Réglage enregistré.')&&k==='fc_per_usd')RATE=parseFloat($('[data-k="'+k+'"]').value)});
 }
 async function pLog(){

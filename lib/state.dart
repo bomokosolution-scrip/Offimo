@@ -127,7 +127,7 @@ class AppState extends ChangeNotifier {
       dark = p.getBool('dark') ?? false;
       lang = p.getString('lang') ?? 'fr';
       showFc = p.getBool('showFc') ?? false;
-      profile = p.getString('profile') ?? 'aff';
+      profile = p.getString('profile') == 'shop' ? 'shop' : 'aff';
       notifyListeners();
     } catch (_) {}
   }
@@ -346,6 +346,30 @@ class AppState extends ChangeNotifier {
     }
     try {
       await Backend.c.rpc('activate_profile');
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+
+  Future<String?> myActivationCode() async {
+    if (!live) return null;
+    try {
+      final r = await Backend.c.rpc('my_activation_code');
+      return r is String && r.isNotEmpty ? r : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> redeemCode(String code) async {
+    if (!live) {
+      final e = await verifyActivationCode(code);
+      return e ?? await activate();
+    }
+    try {
+      await Backend.c.rpc('redeem_activation_code', params: {'p_code': code.trim()});
       await refresh();
       return null;
     } catch (e) {

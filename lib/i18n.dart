@@ -254,6 +254,13 @@ const Map<String, List<String>> kTr = {
   'Formations': ['Courses', 'Mateya'],
   'Templates': ['Templates', 'Templates'],
   'Audio': ['Audio', 'Audio'],
+  '1. PAYEZ VOTRE ACTIVATION': ['1. PAY YOUR ACTIVATION', '1. FUTA ACTIVATION NA YO'],
+  '2. CODE D’ACTIVATION': ['2. ACTIVATION CODE', '2. CODE YA ACTIVATION'],
+  '⚡ Paiement automatique (API) • USD ou FC': ['⚡ Automatic payment (API) • USD or FC', '⚡ Kofuta automatique (API) • USD to FC'],
+  'Après votre paiement, vous recevez un code d’activation. Saisissez-le ici.': ['After your payment you receive an activation code. Enter it here.', 'Nsima ya kofuta, ozwi code ya activation. Koma yango awa.'],
+  'Saisissez votre code d’activation.': ['Enter your activation code.', 'Koma code na yo ya activation.'],
+  'Code invalide ou déjà utilisé.': ['Invalid or already used code.', 'Code ezali malamu te to esalelami déjà.'],
+  '✅ Paiement confirmé : votre code est rempli automatiquement.': ['✅ Payment confirmed: your code is filled in automatically.', '✅ Kofuta ekondimisami: code na yo ekomami moko moko.'],
 };
 
 String tr(String fr) {

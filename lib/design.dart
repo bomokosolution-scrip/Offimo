@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as m show Text;
 
 import 'core.dart';
-import 'games.dart' show GamesHub;
 import 'boutique.dart';
 import 'shell.dart' show HomeShell, MoneyScreen;
 
@@ -98,31 +98,6 @@ class _SplashState extends State<SplashScreen> with TickerProviderStateMixin {
 
 // ───────────────────────── Choix du profil ─────────────────────────
 
-class _Die extends StatelessWidget {
-  const _Die(this.v);
-  final int v;
-  static const _pos = {
-    1: [Offset(.5, .5)],
-    2: [Offset(.3, .3), Offset(.7, .7)],
-    3: [Offset(.28, .28), Offset(.5, .5), Offset(.72, .72)],
-    4: [Offset(.3, .3), Offset(.7, .3), Offset(.3, .7), Offset(.7, .7)],
-    5: [Offset(.28, .28), Offset(.72, .28), Offset(.5, .5), Offset(.28, .72), Offset(.72, .72)],
-    6: [Offset(.3, .28), Offset(.7, .28), Offset(.3, .5), Offset(.7, .5), Offset(.3, .72), Offset(.7, .72)],
-  };
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 58,
-        height: 58,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3))]),
-        child: LayoutBuilder(
-          builder: (_, c) => Stack(children: [
-            for (final o in _pos[v]!)
-              Positioned(left: o.dx * c.maxWidth - 5, top: o.dy * c.maxHeight - 5, child: Container(width: 10, height: 10, decoration: const BoxDecoration(color: Color(0xFF111111), shape: BoxShape.circle))),
-          ]),
-        ),
-      );
-}
-
 class ProfileChoiceScreen extends StatelessWidget {
   const ProfileChoiceScreen({super.key});
 
@@ -134,8 +109,6 @@ class ProfileChoiceScreen extends StatelessWidget {
     appState.setProfile(p);
     Navigator.pushAndRemoveUntil(c, fadeRoute(p == 'shop' ? const BoutiqueShell() : HomeShell(open: open)), (_) => false);
   }
-
-  Widget _games() => Scaffold(appBar: AppBar(title: const Text('Jeux')), body: const GamesHub());
 
   Widget _btn(String t, List<Color> g, VoidCallback f) => Padding(
         padding: const EdgeInsets.only(top: 8),
@@ -202,31 +175,6 @@ class ProfileChoiceScreen extends StatelessWidget {
                     _btn('Ouvrir', const [Color(0xFFEC4899), Color(0xFF8B5CF6)], () => _enter(context, p: 'shop')),
                   ])),
             ),
-            Center(
-              child: _card(context,
-                  onTap: () => _enter(context, p: 'dames'),
-                  child: Column(children: [
-                    const Text('JEU DE DAMES 10x10', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF065F2E))),
-                    const SizedBox(height: 10),
-                    ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.asset('assets/images/damier_profil.jpg', height: 150, fit: BoxFit.cover)),
-                    _btn('Ouvrir', const [Color(0xFF22B45A), Color(0xFF0E7A3D)], () => _enter(context, p: 'dames')),
-                  ])),
-            ),
-            Center(
-              child: _card(context,
-                  onTap: () => _enter(context, p: 'ludo', open: _games()),
-                  child: Column(children: [
-                    const Text('JEU DE LUDO', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFE85D00))),
-                    const SizedBox(height: 10),
-                    Container(
-                      height: 130,
-                      width: double.infinity,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFA16207), Color(0xFF8B5A2B)])),
-                      child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [_Die(5), SizedBox(width: 14), _Die(6)]),
-                    ),
-                    _btn('Ouvrir', const [Color(0xFFFF9A2A), Color(0xFFFF7A00)], () => _enter(context, p: 'ludo', open: _games())),
-                  ])),
-            ),
             const Center(child: Text('Ensemble vers un avenir meilleur.', style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF1E3A5F)))),
           ]),
         ),
@@ -244,232 +192,213 @@ class ActivationScreen extends StatefulWidget {
 
 class _ActivationScreenState extends State<ActivationScreen> {
   final _c = TextEditingController();
-  Timer? _t;
-  int _left = 0;
   String? _err;
-  bool _busy = false, _sent = false;
+  bool _busy = false, _fc = false, _got = false;
   String _pay = '';
-
-  String get _masked {
-    final e = appState.email ?? '';
-    final i = e.indexOf('@');
-    if (i < 2) return e;
-    return '${e[0]}${'*' * (i - 2)}${e.substring(i - 1)}';
-  }
+  Timer? _poll;
 
   @override
   void initState() {
     super.initState();
-    _send();
+    _check();
+    _poll = Timer.periodic(const Duration(seconds: 5), (_) => _check());
+  }
+
+  Future<void> _check() async {
+    if (_got) return;
+    await appState.refresh();
+    final code = await appState.myActivationCode();
+    if (!mounted || code == null) return;
+    setState(() {
+      _got = true;
+      _c.text = code;
+    });
+    _poll?.cancel();
   }
 
   @override
   void dispose() {
-    _t?.cancel();
+    _poll?.cancel();
     _c.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
+  String _fmt(double v) {
+    final s = v.round().toString();
+    final b = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) b.write(' ');
+      b.write(s[i]);
+    }
+    return b.toString();
+  }
+
+  Future<void> _activate() async {
+    if (_c.text.trim().length < 4) {
+      setState(() => _err = 'Saisissez votre code d’activation.');
+      return;
+    }
     setState(() {
       _busy = true;
       _err = null;
     });
-    final e = await appState.sendActivationCode();
+    final e = await appState.redeemCode(_c.text);
     if (!mounted) return;
     setState(() {
       _busy = false;
       _err = e;
-      _sent = e == null;
-      _left = e == null ? 60 : 0;
     });
-    _t?.cancel();
-    if (e == null) {
-      _t = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (!mounted) return t.cancel();
-        setState(() => _left = _left > 0 ? _left - 1 : 0);
-        if (_left == 0) t.cancel();
-      });
+    if (e != null) return;
+    showMsg(context, 'Profil activé ! Bonus de 3 \$ crédité.');
+    if (widget.then == null) {
+      Navigator.pop(context);
+    } else {
+      enterProfile(context, widget.then!);
     }
   }
 
-  Future<void> _activate() async {
-    if (appState.deposit < appState.activationFee) {
-      showMsg(context, 'Il faut d’abord ${usd(appState.activationFee)} de dépôt : choisissez un moyen de paiement.', error: true);
-      return;
-    }
-    if (_c.text.trim().length < 6) {
-      setState(() => _err = 'Saisissez le code à 6 chiffres.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _err = null;
-    });
-    final e = await appState.verifyActivationCode(_c.text);
-    if (e != null) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _err = e;
-        });
-      }
-      return;
-    }
-    final err = await appState.activate();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    showMsg(context, err ?? 'Profil activé ! Bonus de 3 \$ crédité.', error: err != null);
-    if (err == null) {
-      if (widget.then == null) {
-        Navigator.pop(context);
-      } else {
-        enterProfile(context, widget.then!);
-      }
-    }
-  }
-
-  Widget _pay1(String label, Color c, String? asset) => GestureDetector(
+  Widget _pay1(String label, Color c, String asset) => GestureDetector(
         onTap: () {
           setState(() => _pay = label);
-          if (appState.deposit < appState.activationFee) go(context, const MoneyScreen(deposit: true));
+          go(context, const MoneyScreen(deposit: true));
         },
         child: Container(
           width: 104,
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: _pay == label ? c : const Color(0xFFE2E8F0), width: _pay == label ? 2.5 : 1), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3))]),
           child: Column(children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: asset != null
-                  ? Image.asset(asset, width: 56, height: 56, fit: BoxFit.contain)
-                  : Container(width: 56, height: 56, color: c, alignment: Alignment.center, child: const Text('₮', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900))),
-            ),
+            ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.asset(asset, width: 56, height: 56, fit: BoxFit.contain)),
             const SizedBox(height: 6),
             Text(label, textAlign: TextAlign.center, maxLines: 1, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF111827))),
           ]),
         ),
       );
 
+  Widget _cur(String t, bool fc) => GestureDetector(
+        onTap: () => setState(() => _fc = fc),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+          decoration: BoxDecoration(color: _fc == fc ? const Color(0xFF1E3A5F) : Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF1E3A5F))),
+          child: m.Text(t, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _fc == fc ? Colors.white : const Color(0xFF1E3A5F))),
+        ),
+      );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(),
-        body: Container(
-          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE0F2FE), Colors.white, Color(0xFFEAF2FF)], stops: [0, .4, 1])),
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-                  const Center(child: OffimoLogo(size: 84)),
-                  const SizedBox(height: 12),
-                  const Text('Activez votre compte pour commencer à gagner avec vos filleuls.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Color(0xFF111111), height: 1.4)),
-                  const SizedBox(height: 16),
-                  Center(
-                    child: Container(
-                      width: 200,
-                      height: 200,
-                      decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const RadialGradient(center: Alignment(-.4, -.4), colors: [Color(0xFFFFE98A), Color(0xFFF5C542), Color(0xFFB8860B), Color(0xFF8A6D1B)], stops: [0, .45, .8, 1]),
-                          border: Border.all(color: const Color(0xFFD4AF37), width: 6),
-                          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 22, offset: Offset(0, 10))]),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE98A), Color(0xFFC9A84C)]), borderRadius: BorderRadius.circular(4)),
-                            child: const Text('★ OFFRE ★', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF8A6D1B)))),
-                        const SizedBox(height: 6),
-                        const Text('MONTANT\nD’ACTIVATION :', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF3B2A00), height: 1.1)),
-                        FittedBox(child: Text(usd(appState.activationFee), style: const TextStyle(fontSize: 54, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFF5B4308), blurRadius: 6, offset: Offset(0, 2))]))),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+  Widget build(BuildContext context) {
+    final amount = _fc ? '${_fmt(appState.activationFee * appState.fcRate)} FC' : usd(appState.activationFee);
+    return Scaffold(
+      appBar: AppBar(),
+      body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE0F2FE), Colors.white, Color(0xFFEAF2FF)], stops: [0, .4, 1])),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+                const Center(child: OffimoLogo(size: 84)),
+                const SizedBox(height: 12),
+                const Text('Activez votre compte pour commencer à gagner avec vos filleuls.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Color(0xFF111111), height: 1.4)),
+                const SizedBox(height: 14),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [_cur('USD', false), const SizedBox(width: 8), _cur('FC', true)]),
+                const SizedBox(height: 14),
+                Center(
+                  child: Container(
+                    width: 210,
+                    height: 210,
                     decoration: BoxDecoration(
-                        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE98A), Color(0xFFF5C542), Color(0xFFE6C87A)]),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE6C87A))),
-                    child: const Column(children: [
-                      Icon(Icons.workspace_premium_rounded, size: 40, color: Color(0xFF8A6D1B)),
-                      Text('AFFILIATION', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF8A6D1B), letterSpacing: 1)),
-                      Text('Gagnez avec vos filleuls.', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF111111))),
+                        shape: BoxShape.circle,
+                        gradient: const RadialGradient(center: Alignment(-.4, -.4), colors: [Color(0xFFFFE98A), Color(0xFFF5C542), Color(0xFFB8860B), Color(0xFF8A6D1B)], stops: [0, .45, .8, 1]),
+                        border: Border.all(color: const Color(0xFFD4AF37), width: 6),
+                        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 22, offset: Offset(0, 10))]),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE98A), Color(0xFFC9A84C)]), borderRadius: BorderRadius.circular(4)),
+                          child: const Text('★ OFFRE ★', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF8A6D1B)))),
+                      const SizedBox(height: 6),
+                      const Text('MONTANT\nD’ACTIVATION :', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF3B2A00), height: 1.1)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                        child: FittedBox(child: m.Text(amount, style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: Colors.white, shadows: [Shadow(color: Color(0xFF5B4308), blurRadius: 6, offset: Offset(0, 2))]))),
+                      ),
                     ]),
                   ),
-                  const SizedBox(height: 18),
-                  const Center(child: Text('MOYENS DE PAIEMENT', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E3A5F), letterSpacing: .5))),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                    _pay1('M-Pesa', const Color(0xFFE60000), 'assets/pay/mpesa.png'),
-                    _pay1('Orange Money', const Color(0xFFFF7A00), 'assets/pay/orange.png'),
-                    _pay1('Airtel Money', const Color(0xFFE40000), 'assets/pay/airtel.png'),
-                    _pay1('Afrimoney', const Color(0xFF9F2272), 'assets/pay/afrimoney.png'),
-                    _pay1('USDT', const Color(0xFF26A17B), null),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                  decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFE98A), Color(0xFFF5C542), Color(0xFFE6C87A)]), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFFE6C87A))),
+                  child: const Column(children: [
+                    Icon(Icons.workspace_premium_rounded, size: 38, color: Color(0xFF8A6D1B)),
+                    Text('AFFILIATION', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF8A6D1B), letterSpacing: 1)),
+                    Text('Gagnez avec vos filleuls.', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF111111))),
                   ]),
-                  const SizedBox(height: 18),
-                  const Text('Code de confirmation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF111111))),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE6C87A)), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 12, offset: Offset(0, 5))]),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        const Icon(Icons.mark_email_read_rounded, color: Color(0xFFB8860B), size: 22),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text(_sent ? 'Un code à 6 chiffres a été envoyé à $_masked' : 'Envoi du code à $_masked', style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155), height: 1.35))),
-                      ]),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _c,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 10, color: Color(0xFF111111)),
-                        decoration: InputDecoration(
-                            counterText: '',
-                            filled: true,
-                            fillColor: const Color(0xFFFFF8E1),
-                            hintText: '• • • • • •',
-                            hintStyle: const TextStyle(fontSize: 22, letterSpacing: 6, color: Color(0xFFCBB26A)),
-                            contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE6C87A))),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE6C87A))),
-                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFB8860B), width: 2))),
-                      ),
-                      if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: const TextStyle(color: kErr, fontSize: 13))),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: (_left == 0 && !_busy) ? _send : null,
-                          icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: Text(_left > 0 ? 'Renvoyer dans 00:${_left.toString().padLeft(2, '0')}' : 'Renvoyer le code', style: const TextStyle(fontSize: 12)),
-                        ),
-                      ),
+                ),
+                const SizedBox(height: 18),
+                const Center(child: Text('1. PAYEZ VOTRE ACTIVATION', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF1E3A5F), letterSpacing: .4))),
+                const SizedBox(height: 6),
+                const Center(child: Text('⚡ Paiement automatique (API) • USD ou FC', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF16A34A)))),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+                  _pay1('M-Pesa', const Color(0xFFE60000), 'assets/pay/mpesa.png'),
+                  _pay1('Orange Money', const Color(0xFFFF7A00), 'assets/pay/orange.png'),
+                  _pay1('Airtel Money', const Color(0xFFE40000), 'assets/pay/airtel.png'),
+                  _pay1('Afrimoney', const Color(0xFF9F2272), 'assets/pay/afrimoney.png'),
+                ]),
+                const SizedBox(height: 20),
+                const Center(child: Text('2. CODE D’ACTIVATION', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF1E3A5F), letterSpacing: .4))),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE6C87A)), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 12, offset: Offset(0, 5))]),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Row(children: [
+                      Icon(Icons.vpn_key_rounded, color: Color(0xFFB8860B), size: 22),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('Dès que votre paiement est confirmé, votre code d’activation arrive automatiquement ici (et dans vos notifications).', style: TextStyle(fontSize: 12.5, color: Color(0xFF334155), height: 1.35))),
                     ]),
-                  ),
-                  const SizedBox(height: 14),
-                  Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE6C87A), Color(0xFFC9A84C), Color(0xFFB8860B)]), borderRadius: BorderRadius.circular(99), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, 6))]),
-                      child: TextButton(
-                        onPressed: _busy ? null : _activate,
-                        style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(280, 52)),
-                        child: _busy
-                            ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                            : const Text('ACTIVER MON COMPTE', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-                      ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _c,
+                      textCapitalization: TextCapitalization.characters,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 3, color: Color(0xFF111111)),
+                      decoration: InputDecoration(
+                          filled: true,
+                          fillColor: const Color(0xFFFFF8E1),
+                          hintText: 'OFF-XXXXXXXX',
+                          hintStyle: const TextStyle(fontSize: 18, letterSpacing: 2, color: Color(0xFFCBB26A)),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE6C87A))),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE6C87A))),
+                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFB8860B), width: 2))),
+                    ),
+                    if (_got) const Padding(padding: EdgeInsets.only(top: 8), child: Text('✅ Paiement confirmé : votre code est rempli automatiquement.', style: TextStyle(color: Color(0xFF16A34A), fontSize: 12.5, fontWeight: FontWeight.w700))),
+                    if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: const TextStyle(color: kErr, fontSize: 13))),
+                  ]),
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE6C87A), Color(0xFFC9A84C), Color(0xFFB8860B)]), borderRadius: BorderRadius.circular(99), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 14, offset: Offset(0, 6))]),
+                    child: TextButton(
+                      onPressed: _busy ? null : _activate,
+                      style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(280, 52)),
+                      child: _busy
+                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                          : const Text('ACTIVER MON COMPTE', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  const Center(child: Text('OFFIMO • mon bureau mobile', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)))),
-                ]),
-              ),
+                ),
+                const SizedBox(height: 10),
+                const Center(child: Text('OFFIMO • mon bureau mobile', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)))),
+              ]),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Ouvre un profil déjà autorisé (après activation).
