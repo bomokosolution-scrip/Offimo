@@ -111,7 +111,7 @@ class AppState extends ChangeNotifier {
   String levelName = 'Bronze';
   String? nextLevel;
   int levelRate = 10, activeRefs = 0, levelNeed = 25;
-  double fcRate = 2800, activationFee = 15;
+  double fcRate = 2445, activationFee = 15;
 
   void setBoard(int i) {
     boardTheme = i;
@@ -240,7 +240,7 @@ class AppState extends ChangeNotifier {
         levelNeed = _d(lv['need']).round();
         nextLevel = lv['next'] as String?;
       }
-      fcRate = _d(st['fc_per_usd']) > 0 ? _d(st['fc_per_usd']) : 2800;
+      fcRate = _d(st['fc_per_usd']) > 0 ? _d(st['fc_per_usd']) : 2445;
       activationFee = _d(st['activation_fee']) > 0 ? _d(st['activation_fee']) : 15;
       await c.rpc('touch');
       notifyListeners();

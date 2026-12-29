@@ -356,7 +356,7 @@ class _ProfileCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFDDEBFF), Color(0xFFD6F5E8)]), borderRadius: BorderRadius.circular(20)),
         child: Row(children: [
-          const OffimoLogo(size: 46, tagline: false),
+          Container(width: 46, height: 46, decoration: const BoxDecoration(gradient: _grad, shape: BoxShape.circle), child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 26)),
           const SizedBox(width: 10),
           const Expanded(child: Text('Boutique OFFIMO', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: _navy))),
           GestureDetector(
@@ -396,7 +396,7 @@ class _SettingsBodyState extends State<SettingsBody> {
                 trailing: DropdownButton<String>(
                   value: appState.lang,
                   underline: const SizedBox.shrink(),
-                  items: const [DropdownMenuItem(value: 'fr', child: m.Text('Français')), DropdownMenuItem(value: 'en', child: m.Text('English')), DropdownMenuItem(value: 'ln', child: m.Text('Lingala'))],
+                  items: const [DropdownMenuItem(value: 'fr', child: m.Text('Français')), DropdownMenuItem(value: 'en', child: m.Text('English')), DropdownMenuItem(value: 'ln', child: m.Text('Lingala')), DropdownMenuItem(value: 'sw', child: m.Text('Kiswahili'))],
                   onChanged: (v) => appState.setLang(v ?? 'fr'),
                 ),
               ),

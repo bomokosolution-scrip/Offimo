@@ -288,5 +288,43 @@ String tr(String fr) {
   final l = appState.lang;
   if (l == 'fr') return fr;
   final v = kTr[fr];
+  if (l == 'sw') return kSw[fr] ?? (v == null ? fr : v[0]);
   return v == null ? fr : v[l == 'en' ? 0 : 1];
 }
+
+// Kiswahili : à faire relire par un locuteur natif. Texte absent = anglais.
+const Map<String, String> kSw = {
+  'Accueil': 'Nyumbani',
+  'Réseau': 'Mtandao',
+  'Portefeuille': 'Pochi',
+  'Profil': 'Wasifu',
+  'Service Client': 'Huduma kwa wateja',
+  'Service client': 'Huduma kwa wateja',
+  'Notifications': 'Arifa',
+  'Solde total': 'Salio jumla',
+  'Gains du jour': 'Mapato ya leo',
+  'Retirer': 'Toa pesa',
+  'Partager mon lien': 'Shiriki kiungo changu',
+  'Partager le lien': 'Shiriki kiungo',
+  'Copier le lien': 'Nakili kiungo',
+  'Copier le code': 'Nakili msimbo',
+  'Retrait total': 'Jumla ya uondoaji',
+  'Revenu journalier': 'Mapato ya kila siku',
+  'Activité du jour': 'Shughuli ya leo',
+  'Mode sombre': 'Hali ya giza',
+  'Langue': 'Lugha',
+  'Boutique': 'Duka',
+  'Acheter': 'Nunua',
+  'Mes achats': 'Ununuzi wangu',
+  'Paramètres': 'Mipangilio',
+  'Se déconnecter': 'Toka',
+  'Changer': 'Badilisha',
+  'Aide': 'Msaada',
+  'Apparence': 'Muonekano',
+  'Salut': 'Habari',
+  'Gains': 'Mapato',
+  'Profil activé': 'Wasifu umewashwa',
+  'Taux du réseau': 'Kiwango cha ubadilishaji',
+  'Mon panier': 'Kikapu changu',
+  'Achat confirmé': 'Ununuzi umethibitishwa',
+};

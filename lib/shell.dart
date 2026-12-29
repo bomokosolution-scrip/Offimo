@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as m show Text;
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'assistant.dart';
@@ -62,6 +63,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final sc = _scaffold(context);
+    return (_aff && appState.dark) ? Theme(data: buildTheme(webFonts: false), child: sc) : sc;
+  }
+
+  Widget _scaffold(BuildContext context) {
     final pages = <Widget>[
       _aff ? const AffDashboard() : const Dashboard(),
       _aff ? const AffiliateTab() : const TournamentsScreen(embedded: true),
@@ -321,7 +327,6 @@ class Dashboard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _BalanceCard(onDeposit: () => go(context, const MoneyScreen(deposit: true))),
-          if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
           const SizedBox(height: 12),
           const AssistantCard(),
           const SizedBox(height: 12),
@@ -341,159 +346,6 @@ class Dashboard extends StatelessWidget {
             const SizedBox(width: 10),
             _quick(context, Icons.receipt_long_rounded, 'Finance', 'Privé, que vous', const _Framed('Finance', WalletTab())),
           ]),
-        ]),
-      );
-}
-
-class _ActivationCard extends StatefulWidget {
-  const _ActivationCard();
-  @override
-  State<_ActivationCard> createState() => _ActivationState();
-}
-
-class _CodeDialog extends StatefulWidget {
-  const _CodeDialog();
-  @override
-  State<_CodeDialog> createState() => _CodeDialogState();
-}
-
-class _CodeDialogState extends State<_CodeDialog> {
-  final _c = TextEditingController();
-  Timer? _t;
-  int _left = 0;
-  String? _err;
-  bool _busy = false, _sent = false;
-
-  String get _masked {
-    final e = appState.email ?? '';
-    final i = e.indexOf('@');
-    if (i < 2) return e;
-    return '${e[0]}${'*' * (i - 2)}${e.substring(i - 1)}';
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _send();
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    _c.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    setState(() {
-      _busy = true;
-      _err = null;
-    });
-    final e = await appState.sendActivationCode();
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _err = e;
-      _sent = e == null;
-      _left = e == null ? 60 : 0;
-    });
-    _t?.cancel();
-    if (e == null) {
-      _t = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (!mounted) return t.cancel();
-        setState(() => _left = _left > 0 ? _left - 1 : 0);
-        if (_left == 0) t.cancel();
-      });
-    }
-  }
-
-  Future<void> _check() async {
-    if (_c.text.trim().length < 6) {
-      setState(() => _err = 'Saisissez le code à 6 chiffres.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _err = null;
-    });
-    final e = await appState.verifyActivationCode(_c.text);
-    if (!mounted) return;
-    if (e == null) {
-      Navigator.pop(context, true);
-    } else {
-      setState(() {
-        _busy = false;
-        _err = e;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Code d’activation'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_sent ? 'L’entreprise vous a envoyé un code à $_masked.' : 'Envoi du code à $_masked…'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _c,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 6),
-            decoration: const InputDecoration(counterText: '', hintText: '------'),
-          ),
-          if (_err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_err!, style: const TextStyle(color: kErr, fontSize: 13))),
-          const SizedBox(height: 6),
-          TextButton(
-            onPressed: (_left == 0 && !_busy) ? _send : null,
-            child: Text(_left > 0 ? 'Nous pourrons renvoyer un code dans 00:${_left.toString().padLeft(2, '0')}' : 'Renvoyer le code'),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: _busy ? null : _check, child: const Text('ACTIVER MON COMPTE')),
-        ],
-      );
-}
-
-class _ActivationState extends State<_ActivationCard> {
-  bool _busy = false;
-  Future<void> _go() async {
-    go(context, const ActivationScreen());
-    return;
-    // ignore: dead_code
-    final fee = appState.activationFee;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Activer mon profil'),
-        content: Text('${usd(fee)} seront prélevés sur votre dépôt. Vous recevez 3 \$ de bonus et votre lien d’affiliation devient actif (7 \$ / 2 \$ / 1 \$ par activation de vos filleuls). Un code de confirmation sera envoyé à votre e-mail.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Recevoir le code')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final verified = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => const _CodeDialog());
-    if (verified != true || !mounted) return;
-    setState(() => _busy = true);
-    final err = await appState.activate();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    showMsg(context, err ?? 'Profil activé ! Bonus de 3 \$ crédité.', error: err != null);
-  }
-
-  @override
-  Widget build(BuildContext context) => Panel(
-        color: kGold.withValues(alpha: .14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Activez votre profil', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-          const SizedBox(height: 4),
-          Text('Activation : ${usd(appState.activationFee)} → bonus de 3 \$ et gains d’affiliation sur 3 générations (7 \$ · 2 \$ · 1 \$ par activation).',
-              style: const TextStyle(fontSize: 12.5, height: 1.35)),
-          const SizedBox(height: 10),
-          PButton(appState.deposit >= appState.activationFee ? 'Activer maintenant' : 'Déposer ${usd(appState.activationFee)}', _go, loading: _busy),
         ]),
       );
 }
@@ -623,7 +475,7 @@ class ProfileTab extends StatelessWidget {
           ]),
               _row('Filleuls', '${appState.network.length}'),
               _row('Profil activé', appState.activated ? 'Oui ✓ · Premium' : 'Non'),
-              _row('Taux du réseau', '1 \$ = ${fcFmt(appState.fcRate)} FC'),
+              _row('Taux du réseau', '1 \$ = ${fcFmt(appState.fcRate)} CDF'),
             ]),
           ),
           const SizedBox(height: 10),
@@ -653,7 +505,7 @@ class ProfileTab extends StatelessWidget {
               const Text('Langue', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
-                for (final l in const [('fr', 'Français'), ('en', 'English'), ('ln', 'Lingala')])
+                for (final l in const [('fr', 'Français'), ('en', 'English'), ('ln', 'Lingala'), ('sw', 'Kiswahili')])
                   ChoiceChip(label: m.Text(l.$2), selected: appState.lang == l.$1, onSelected: (_) => appState.setLang(l.$1)),
               ]),
             ]),
@@ -915,11 +767,10 @@ class AffiliateTab extends StatelessWidget {
                   const Text('Partagez votre lien ou votre code : votre filleul s’inscrit et active son profil. Retrait minimum : 15 \$ (Accueil → Retirer).', style: TextStyle(fontSize: 12.5, height: 1.4)),
                 ]),
               ),
-              if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
               const SizedBox(height: 12),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Niveau ${lvlLabel(appState.levelName)} · ${appState.levelRate} %', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text('Niveau ${lvlLabel(appState.levelName)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   const SizedBox(height: 4),
                   Text(
                       appState.nextLevel == null
@@ -927,7 +778,7 @@ class AffiliateTab extends StatelessWidget {
                           : '${appState.activeRefs} filleul(s) actif(s) · prochain niveau ${lvlLabel(appState.nextLevel!)} : encore ${appState.levelNeed}',
                       style: const TextStyle(fontSize: 13)),
                   const SizedBox(height: 8),
-                  const Text('Niveaux : Zéro · Argent (25 actifs) · Or (75) · Platine (150). Plus vous avez de filleuls actifs, plus votre niveau monte.', style: TextStyle(fontSize: 12.5, height: 1.4)),
+                  const Text('Votre niveau grandit avec le nombre de filleuls actifs (ceux qui ont activé leur profil) : Zéro au départ, puis Argent (25), Or (75) et Platine (150).', style: TextStyle(fontSize: 12.5, height: 1.4)),
                 ]),
               ),
               const SizedBox(height: 14),
@@ -1132,7 +983,7 @@ class _SupportState extends State<SupportScreen> {
             Row(children: [
               Expanded(child: PButton('Groupe Telegram', () => _open(kTelegramGroup), icon: Icons.groups_rounded, outlined: true)),
               const SizedBox(width: 8),
-              Expanded(child: PButton('Chaîne WhatsApp', () => _open(kWhatsappChannel), icon: Icons.chat_rounded, outlined: true)),
+              Expanded(child: PButton('Chaîne WhatsApp', () => _open(kWhatsappChannel), icon: FontAwesomeIcons.whatsapp, outlined: true)),
             ]),
             const SizedBox(height: 14),
             const Text('Questions fréquentes', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
@@ -1209,6 +1060,8 @@ class _AffDashState extends State<AffDashboard> {
     );
   }
 
+  double _today() => [for (final t in appState.txs) if (t.kind == 'Bonus' && t.amount > 0 && t.date.day == DateTime.now().day && t.date.month == DateTime.now().month) t.amount].fold<double>(0, (a, b) => a + b);
+
   Widget _stat(BuildContext c, String l, String v, Color col) => Expanded(
         child: Container(
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .07), blurRadius: 12, offset: const Offset(0, 5))]),
@@ -1241,8 +1094,6 @@ class _AffDashState extends State<AffDashboard> {
             const Center(child: OffimoLogo(size: 100)),
             const SizedBox(height: 4),
             Center(child: Text('${tr('Salut')}, ${appState.username}', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: inkOf(context)))),
-            if (appState.unlocked)
-              const Center(child: Padding(padding: EdgeInsets.only(top: 4), child: Text('✅ Profil actif', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF16A34A))))),
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(18),
@@ -1255,14 +1106,14 @@ class _AffDashState extends State<AffDashboard> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('Solde total', style: TextStyle(color: Colors.white, fontSize: 14)),
-                      FittedBox(fit: BoxFit.scaleDown, child: Text(usd(appState.total), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900))),
-                      Text('${tr('Gains')} : ${usd(appState.winnings)}', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      FittedBox(fit: BoxFit.scaleDown, child: m.Text(usd(appState.unlocked ? appState.bonus : 0), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900))),
+                      Text('${tr('Gains du jour')} : ${usd(_today())}', style: const TextStyle(color: Colors.white, fontSize: 13)),
                     ]),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(20)),
-                    child: const Column(children: [Text('👑 Affiliation', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF111111))), Text('Premium', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: Color(0xFFB45309), letterSpacing: 1))]),
+                    child: const Column(children: [Text('👑 Affiliation', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF111111))), Text('Premium', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: Color(0xFF16A34A), letterSpacing: 1))]),
                   ),
                 ]),
                 const SizedBox(height: 16),
@@ -1297,7 +1148,6 @@ class _AffDashState extends State<AffDashboard> {
               const SizedBox(width: 12),
               _stat(context, 'Revenu journalier', usd([for (final t in appState.txs) if (t.kind == 'Bonus' && t.amount > 0 && t.date.day == DateTime.now().day && t.date.month == DateTime.now().month) t.amount].fold<double>(0, (a, b) => a + b)), const Color(0xFFEAB308)),
             ]),
-            if (!appState.unlocked) ...[const SizedBox(height: 14), const _ActivationCard()],
             const SizedBox(height: 14),
             _ActivityCard(tab: _tab, onTab: (i) {
               setState(() => _tab = i);
@@ -1465,10 +1315,10 @@ void showShareLink(BuildContext c, String link, String code) {
           m.Text(link, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           const SizedBox(height: 16),
           Wrap(spacing: 10, runSpacing: 14, alignment: WrapAlignment.center, children: [
-            tile(Icons.chat_rounded, const Color(0xFF25D366), 'WhatsApp', () => open('https://wa.me/?text=$e')),
-            tile(Icons.facebook_rounded, const Color(0xFF1877F2), 'Facebook', () => open('https://www.facebook.com/sharer/sharer.php?u=$l')),
-            tile(Icons.music_note_rounded, const Color(0xFF111111), 'TikTok', () => open('https://www.tiktok.com/', copyFirst: true)),
-            tile(Icons.send_rounded, const Color(0xFF229ED9), 'Telegram', () => open('https://t.me/share/url?url=$l&text=${Uri.encodeComponent('Rejoins-moi sur OFFIMO ! Code : $code')}')),
+            tile(FontAwesomeIcons.whatsapp, const Color(0xFF25D366), 'WhatsApp', () => open('https://wa.me/?text=$e')),
+            tile(FontAwesomeIcons.facebookF, const Color(0xFF1877F2), 'Facebook', () => open('https://www.facebook.com/sharer/sharer.php?u=$l')),
+            tile(FontAwesomeIcons.tiktok, const Color(0xFF111111), 'TikTok', () => open('https://www.tiktok.com/', copyFirst: true)),
+            tile(FontAwesomeIcons.telegram, const Color(0xFF229ED9), 'Telegram', () => open('https://t.me/share/url?url=$l&text=${Uri.encodeComponent('Rejoins-moi sur OFFIMO ! Code : $code')}')),
             tile(Icons.sms_rounded, const Color(0xFF7C3AED), 'SMS', () => open('sms:?body=$e')),
             tile(Icons.copy_rounded, const Color(0xFF475569), 'Copier le lien', () => copyText(c, link)),
           ]),
