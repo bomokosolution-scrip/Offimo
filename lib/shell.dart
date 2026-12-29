@@ -214,13 +214,12 @@ class _AppDrawer extends StatelessWidget {
               onTap: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const ProfileChoiceScreen()), (_) => false),
             ),
             const SizedBox(height: 8),
-            _t(context, Icons.sports_esports_rounded, 'Jeux', () => const _Framed('Jeux', GamesHub())),
-            _t(context, Icons.groups_rounded, 'Amis', () => const _Framed('Amis', FriendsTab())),
-            _t(context, Icons.emoji_events_rounded, 'Tournois', () => const TournamentsScreen()),
+            _t(context, Icons.groups_rounded, 'Équipe', () => const _Framed('Équipe', FriendsTab())),
             _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
             _t(context, Icons.notifications_none_rounded, 'Notifications', () => const NotificationsScreen()),
             _t(context, Icons.smart_toy_rounded, 'Assistant OFFIMO', () => const AssistantScreen()),
             _t(context, Icons.support_agent_rounded, 'Service client', () => const SupportScreen()),
+            _t(context, Icons.info_outline_rounded, 'À propos d’OFFIMO', () => const AboutScreen()),
             ListTile(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               leading: const Icon(Icons.logout_rounded, color: kErr),
@@ -623,7 +622,8 @@ class ProfileTab extends StatelessWidget {
             IconButton(tooltip: 'Copier', visualDensity: VisualDensity.compact, icon: const Icon(Icons.copy_rounded, size: 19), onPressed: () => copyText(context, appState.referralCode)),
           ]),
               _row('Filleuls', '${appState.network.length}'),
-              _row('Profil activé', appState.activated ? 'Oui ✓' : 'Non'),
+              _row('Profil activé', appState.activated ? 'Oui ✓ · Premium' : 'Non'),
+              _row('Taux du réseau', '1 \$ = ${fcFmt(appState.fcRate)} FC'),
             ]),
           ),
           const SizedBox(height: 10),
@@ -659,16 +659,6 @@ class ProfileTab extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 10),
-          Panel(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Modèle de plateau', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
-                for (var i = 0; i < kBoards.length; i++)
-                  ChoiceChip(label: Text(kBoards[i].name), selected: appState.boardTheme == i, onSelected: (_) => appState.setBoard(i)),
-              ]),
-            ]),
-          ),
           if (appState.isAdmin) ...[
             const SizedBox(height: 10),
             Panel(
@@ -749,7 +739,7 @@ class _MoneyState extends State<MoneyScreen> {
   final _form = GlobalKey<FormState>();
   final _a = TextEditingController(), _phone = TextEditingController();
   String _m = 'Orange Money';
-  late String _src = widget.affiliation ? 'affiliation' : 'jeu';
+  final String _src = 'affiliation';
   bool _busy = false;
 
   @override
@@ -800,20 +790,7 @@ class _MoneyState extends State<MoneyScreen> {
         Banner2(Backend.enabled ? (d ? 'Vous serez redirigé vers la page de paiement sécurisée. Le solde est crédité après confirmation.' : 'Les retraits sont vérifiés avant d’être versés.') : 'Mode démonstration : aucun paiement réel n’est effectué.'),
         const SizedBox(height: 18),
         if (!d) ...[
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'jeu', label: Text('Argent de jeu')),
-              ButtonSegment(value: 'affiliation', label: Text('Affiliation')),
-            ],
-            selected: {_src},
-            onSelectionChanged: (v) => setState(() => _src = v.first),
-          ),
-          const SizedBox(height: 10),
-          Text(
-              _src == 'affiliation'
-                  ? 'Solde d’affiliation : ${usd(appState.bonus)} · retrait minimum ${usd(15)}.'
-                  : 'Solde de jeu : ${usd(appState.winnings + appState.deposit)} · retrait possible après avoir participé à un duel ou à un tournoi${appState.hasPlayed ? ' (c’est le cas ✓)' : ''}.',
-              style: TextStyle(color: Colors.blueGrey.shade700, height: 1.35)),
+          Text('Solde d’affiliation : ${usd(appState.bonus)} · retrait minimum ${usd(15)}.', style: TextStyle(color: Colors.blueGrey.shade700, height: 1.35)),
           const SizedBox(height: 12),
         ],
         Form(
@@ -880,6 +857,18 @@ class AffiliateTab extends StatelessWidget {
         ]),
       );
 
+  Widget _gain(String t, String v, Color c) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          decoration: BoxDecoration(color: c.withValues(alpha: .12), borderRadius: BorderRadius.circular(12), border: Border.all(color: c.withValues(alpha: .5))),
+          child: Column(children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text(t, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+            const SizedBox(height: 4),
+            FittedBox(fit: BoxFit.scaleDown, child: m.Text(v, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c))),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: appState,
@@ -898,28 +887,32 @@ class AffiliateTab extends StatelessWidget {
                   const Text('Votre code de parrainage', style: TextStyle(color: Colors.white70)),
                   const SizedBox(height: 8),
                   SelectableText(code, style: const TextStyle(color: kGold, fontWeight: FontWeight.w800, fontSize: 28, letterSpacing: 2)),
-                  const SizedBox(height: 4),
-                  Text(link, style: const TextStyle(color: Colors.white60, fontSize: 12)),
-                  const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(child: PButton('Copier le code', () => copyText(context, code), icon: Icons.copy_rounded, outlined: true, dark: true)),
-                    const SizedBox(width: 10),
-                    Expanded(child: PButton('Partager le lien', () => showShareLink(context, link, code), icon: Icons.share_rounded)),
-                  ]),
+                  const SizedBox(height: 8),
+                  PButton('Copier le code', () => copyText(context, code), icon: Icons.copy_rounded, outlined: true, dark: true),
+                  const SizedBox(height: 16),
+                  const Text('Votre lien d’inscription', style: TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 6),
+                  SelectableText(link, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  PButton('Partager le lien', () => showShareLink(context, link, code), icon: Icons.share_rounded),
                 ]),
               ),
               const SizedBox(height: 14),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('Comment gagner ?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  const SizedBox(height: 6),
-                  const Text(
-                      '1. Partagez votre lien ou votre code de parrainage.\n'
-                      '2. Votre filleul s’inscrit et active son profil (15 \$).\n'
-                      '3. Vous gagnez : 7 \$ (génération 1), 2 \$ (génération 2), 1 \$ (génération 3).\n'
-                      '4. Plus vous avez de filleuls actifs, plus votre niveau et votre pourcentage augmentent.\n'
-                      'Retrait minimum : 15 \$ (depuis Accueil → Retirer).',
-                      style: TextStyle(fontSize: 12.5, height: 1.5)),
+                  const SizedBox(height: 4),
+                  const Text('À chaque activation de profil (15 \$) dans votre réseau :', style: TextStyle(fontSize: 12.5)),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    _gain('Génération 1', '7 \$', const Color(0xFF16A34A)),
+                    const SizedBox(width: 8),
+                    _gain('Génération 2', '2 \$', const Color(0xFF2563EB)),
+                    const SizedBox(width: 8),
+                    _gain('Génération 3', '1 \$', const Color(0xFFF59E0B)),
+                  ]),
+                  const SizedBox(height: 10),
+                  const Text('Partagez votre lien ou votre code : votre filleul s’inscrit et active son profil. Retrait minimum : 15 \$ (Accueil → Retirer).', style: TextStyle(fontSize: 12.5, height: 1.4)),
                 ]),
               ),
               if (!appState.unlocked) ...[const SizedBox(height: 12), const _ActivationCard()],
@@ -934,10 +927,7 @@ class AffiliateTab extends StatelessWidget {
                           : '${appState.activeRefs} filleul(s) actif(s) · prochain niveau ${lvlLabel(appState.nextLevel!)} : encore ${appState.levelNeed}',
                       style: const TextStyle(fontSize: 13)),
                   const SizedBox(height: 8),
-                  Text(
-                      'Niveaux : Zéro 10 % · Argent (25 actifs) 15 % · Or (75) 20 % · Platine (150) 25 %. Le taux s\'applique à la part d\'OFFIMO sur les gains de vos invités : votre profit actuel est de ${(appState.giftPct * 100).toStringAsFixed(1)} % de leurs gains.\n'
-                      'Invitations directes : ${appState.invites} · 16 = affiliation débloquée + 1 tournoi sans miser · 32 = 2 · 64 = 4 · 128 = 8. Disponibles : ${appState.credits}.',
-                      style: const TextStyle(fontSize: 12.5, height: 1.4)),
+                  const Text('Niveaux : Zéro · Argent (25 actifs) · Or (75) · Platine (150). Plus vous avez de filleuls actifs, plus votre niveau monte.', style: TextStyle(fontSize: 12.5, height: 1.4)),
                 ]),
               ),
               const SizedBox(height: 14),
@@ -1112,20 +1102,42 @@ class _SupportState extends State<SupportScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  static const _faq = [
+    ('Comment fonctionne le retrait ?', 'Depuis Accueil → Retirer : choisissez votre moyen (Mobile Money), le montant et votre numéro. Retrait minimum : 15 \$. Chaque demande est vérifiée puis traitée par notre équipe.'),
+    ('Comment parrainer un ami ?', 'Depuis l’onglet Réseau, partagez votre lien d’inscription ou votre code de parrainage (WhatsApp, Facebook, TikTok…).'),
+    ('Comment activer mon profil ?', 'Payez 15 \$ avec un moyen de paiement automatique. Votre code d’activation arrive ensuite automatiquement : saisissez-le puis validez.'),
+    ('Combien puis-je gagner ?', 'À chaque activation dans votre réseau : 7 \$ (génération 1), 2 \$ (génération 2) et 1 \$ (génération 3).'),
+    ('Mon paiement n’est pas confirmé, que faire ?', 'Patientez quelques minutes puis ouvrez vos notifications. Si rien n’arrive, écrivez-nous sur Telegram avec le numéro utilisé pour payer.'),
+    ('Comment fonctionnent les niveaux ?', 'Plus vous avez de filleuls actifs, plus votre niveau monte : Zéro, Argent (25 actifs), Or (75), Platine (150).'),
+    ('Comment voir mes gains ?', 'Dans l’onglet Portefeuille et dans « Activité du jour » sur l’accueil : touchez Jour, Semaine ou Mois pour le détail.'),
+    ('Comment changer de profil (Affiliation / Boutique) ?', 'Ouvrez le menu (trois barres) puis « Changer de profil ».'),
+  ];
+
+  Future<void> _open(String u) async {
+    try {
+      await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) showMsg(context, 'Impossible d’ouvrir le lien.', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Assistance')),
         body: RefreshIndicator(
           onRefresh: _load,
           child: Page2(children: [
-            const ExpansionTile(title: Text('Comment fonctionne le retrait ?'), children: [
-              Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Text('Argent de jeu : retrait possible après avoir participé à un duel ou à un tournoi (minimum 5 \$). Affiliation : minimum 15 \$. Chaque demande est vérifiée puis traitée par notre équipe.')),
+            PButton('Service client sur Telegram', () => _open(kTelegramSupport), icon: Icons.send_rounded),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: PButton('Groupe Telegram', () => _open(kTelegramGroup), icon: Icons.groups_rounded, outlined: true)),
+              const SizedBox(width: 8),
+              Expanded(child: PButton('Chaîne WhatsApp', () => _open(kWhatsappChannel), icon: Icons.chat_rounded, outlined: true)),
             ]),
-            const ExpansionTile(title: Text('Comment parrainer un ami ?'), children: [
-              Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text('Partagez votre lien personnel depuis l’onglet Réseau.')),
-            ]),
+            const SizedBox(height: 14),
+            const Text('Questions fréquentes', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            for (final q in _faq)
+              ExpansionTile(title: Text(q.$1), children: [Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text(q.$2))]),
             const SizedBox(height: 14),
             TextField(controller: _m, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Votre message')),
             const SizedBox(height: 12),
@@ -1160,6 +1172,42 @@ class AffDashboard extends StatefulWidget {
 
 class _AffDashState extends State<AffDashboard> {
   int _tab = 0;
+
+  void _detail(BuildContext c, int i) {
+    final now = DateTime.now();
+    bool inRange(DateTime d) => i == 0 ? (d.year == now.year && d.month == now.month && d.day == now.day) : i == 1 ? now.difference(d).inDays < 7 : (d.year == now.year && d.month == now.month);
+    final rows = [for (final t in appState.txs) if (inRange(t.date)) t];
+    final inc = rows.where((t) => t.amount > 0).fold<double>(0, (a, t) => a + t.amount);
+    final out = rows.where((t) => t.amount < 0).fold<double>(0, (a, t) => a + t.amount);
+    final title = ['Activité du jour', 'Activité de la semaine', 'Activité du mois'][i];
+    showDialog<void>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            m.Text('${tr('Revenus')} : ${usd(inc)}   ·   ${tr('Sorties')} : ${usd(-out)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 8),
+            if (rows.isEmpty) const Text('Aucune activité sur cette période.'),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final t in rows)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: m.Text(t.label, style: const TextStyle(fontSize: 13)),
+                    subtitle: m.Text('${t.date.day.toString().padLeft(2, '0')}/${t.date.month.toString().padLeft(2, '0')} ${t.date.hour.toString().padLeft(2, '0')}:${t.date.minute.toString().padLeft(2, '0')}', style: const TextStyle(fontSize: 11)),
+                    trailing: m.Text(usd(t.amount), style: TextStyle(fontWeight: FontWeight.w800, color: t.amount >= 0 ? const Color(0xFF16A34A) : kErr)),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Fermer'))],
+      ),
+    );
+  }
 
   Widget _stat(BuildContext c, String l, String v, Color col) => Expanded(
         child: Container(
@@ -1214,7 +1262,7 @@ class _AffDashState extends State<AffDashboard> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(20)),
-                    child: const Text('👑 Affiliation', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF111111))),
+                    child: const Column(children: [Text('👑 Affiliation', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: Color(0xFF111111))), Text('Premium', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: Color(0xFFB45309), letterSpacing: 1))]),
                   ),
                 ]),
                 const SizedBox(height: 16),
@@ -1251,7 +1299,10 @@ class _AffDashState extends State<AffDashboard> {
             ]),
             if (!appState.unlocked) ...[const SizedBox(height: 14), const _ActivationCard()],
             const SizedBox(height: 14),
-            _ActivityCard(tab: _tab, onTab: (i) => setState(() => _tab = i)),
+            _ActivityCard(tab: _tab, onTab: (i) {
+              setState(() => _tab = i);
+              _detail(context, i);
+            }),
             const SizedBox(height: 14),
             const _AssistantStrip(),
           ]);
@@ -1360,25 +1411,88 @@ class _AssistantStrip extends StatelessWidget {
 
 String lvlLabel(String n) => n == 'Bronze' ? 'Zéro' : n;
 
-void showShareLink(BuildContext c, String link, String code) => showDialog<void>(
-      context: c,
-      builder: (d) => AlertDialog(
-        title: const Text('Partager mon lien'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Envoyez ce lien à vos amis : ils s’inscrivent avec votre code.', style: TextStyle(fontSize: 13)),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
-            child: SelectableText(link, style: const TextStyle(fontSize: 13, color: Color(0xFF111111), fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(height: 8),
-          m.Text('${tr('Code')} : $code', style: const TextStyle(fontWeight: FontWeight.w800)),
+// À renseigner : vos vrais liens
+const kTelegramSupport = 'https://t.me/offimo_support';
+const kTelegramGroup = 'https://t.me/offimo_groupe';
+const kWhatsappChannel = 'https://whatsapp.com/channel/offimo';
+
+String fcFmt(double v) {
+  final s = v.round().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(' ');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
+void showShareLink(BuildContext c, String link, String code) {
+  final msg = 'Rejoins-moi sur OFFIMO ! Inscris-toi avec mon lien : $link (code de parrainage : $code)';
+  final e = Uri.encodeComponent(msg), l = Uri.encodeComponent(link);
+  Future<void> open(String u, {bool copyFirst = false}) async {
+    if (copyFirst) copyText(c, link);
+    try {
+      await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      copyText(c, link);
+    }
+  }
+
+  Widget tile(IconData i, Color col, String t, VoidCallback f) => GestureDetector(
+        onTap: () {
+          Navigator.pop(c);
+          f();
+        },
+        child: SizedBox(
+          width: 78,
+          child: Column(children: [
+            Container(width: 54, height: 54, decoration: BoxDecoration(color: col, shape: BoxShape.circle), child: Icon(i, color: Colors.white, size: 28)),
+            const SizedBox(height: 6),
+            Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
+
+  showModalBottomSheet<void>(
+    context: c,
+    showDragHandle: true,
+    builder: (s) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Partager mon lien', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          const SizedBox(height: 4),
+          m.Text(link, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+          const SizedBox(height: 16),
+          Wrap(spacing: 10, runSpacing: 14, alignment: WrapAlignment.center, children: [
+            tile(Icons.chat_rounded, const Color(0xFF25D366), 'WhatsApp', () => open('https://wa.me/?text=$e')),
+            tile(Icons.facebook_rounded, const Color(0xFF1877F2), 'Facebook', () => open('https://www.facebook.com/sharer/sharer.php?u=$l')),
+            tile(Icons.music_note_rounded, const Color(0xFF111111), 'TikTok', () => open('https://www.tiktok.com/', copyFirst: true)),
+            tile(Icons.send_rounded, const Color(0xFF229ED9), 'Telegram', () => open('https://t.me/share/url?url=$l&text=${Uri.encodeComponent('Rejoins-moi sur OFFIMO ! Code : $code')}')),
+            tile(Icons.sms_rounded, const Color(0xFF7C3AED), 'SMS', () => open('sms:?body=$e')),
+            tile(Icons.copy_rounded, const Color(0xFF475569), 'Copier le lien', () => copyText(c, link)),
+          ]),
         ]),
-        actions: [
-          TextButton(onPressed: () => copyText(c, code), child: const Text('Copier le code')),
-          FilledButton.icon(onPressed: () { copyText(c, link); Navigator.pop(d); }, icon: const Icon(Icons.copy_rounded, size: 18), label: const Text('Copier le lien')),
-        ],
       ),
-    );
+    ),
+  );
+}
+
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('À propos d’OFFIMO')),
+        body: Page2(children: [
+          const Center(child: OffimoLogo(size: 96)),
+          const SizedBox(height: 16),
+          const Text('OFFIMO, mon bureau mobile', textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          const Text(
+              'OFFIMO est votre bureau dans la poche. Avec le profil Affiliation, vous invitez vos proches, vous suivez votre équipe sur trois générations et vous gagnez à chaque activation : 7 \$, 2 \$ puis 1 \$. Avec le profil Boutique, vous accédez à des produits digitaux (ebooks, formations, templates).\n\n'
+              'Votre portefeuille, votre équipe, vos notifications et le service client sont réunis au même endroit, simplement.\n\n'
+              'Travail • Gain • Réussite.\n\nÉditeur : Bomoko Solution.',
+              style: TextStyle(fontSize: 14, height: 1.5)),
+        ]),
+      );
+}

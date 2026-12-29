@@ -59,7 +59,7 @@ class _SplashState extends State<SplashScreen> with TickerProviderStateMixin {
                     child: const OffimoLogo(size: 150),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Travail • Réflexion • Choix', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF334155))),
+                  const Text('Travail • Gain • Réussite', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF334155))),
                   const SizedBox(height: 22),
                   Container(
                     padding: const EdgeInsets.all(14),
