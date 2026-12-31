@@ -80,7 +80,7 @@ class AppState extends ChangeNotifier {
   bool get live => Backend.enabled;
 
   String username = 'joueur', referralCode = '';
-  double deposit = 0, winnings = 0, bonus = 0;
+  double deposit = 0, winnings = 0, bonus = 0, shopBalance = 0;
   List<Tx> txs = [];
   List<Notif> notifs = [];
   int get unread => notifs.where((n) => !n.read).length;
@@ -220,6 +220,7 @@ class AppState extends ChangeNotifier {
       deposit = _d(w['deposit_balance']);
       winnings = _d(w['winnings_balance']);
       bonus = _d(w['bonus_balance']);
+      shopBalance = _d(w['shop_balance']);
       txs = [for (final r in t) Tx(r['label'] as String, _d(r['amount']), DateTime.parse(r['created_at'] as String).toLocal(), r['kind'] as String)];
       notifs = [for (final r in n) Notif((r['id'] as num).toInt(), r['body'] as String, DateTime.parse(r['created_at'] as String).toLocal(), r['read'] == true)];
       network = [for (final r in (net as List)) Member(r['gen'] as int, r['username'] as String)];
@@ -370,6 +371,42 @@ class AppState extends ChangeNotifier {
     }
     try {
       await Backend.c.rpc('redeem_activation_code', params: {'p_code': code.trim()});
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+
+  Future<String?> sendToShop(double a) async {
+    if (a <= 0) return 'Montant invalide.';
+    if (a > bonus) return 'Solde Affiliation insuffisant.';
+    if (!live) {
+      bonus -= a;
+      shopBalance += a;
+      txs.insert(0, Tx('Envoi vers la Boutique', -a, DateTime.now(), 'Boutique'));
+      notifyListeners();
+      return null;
+    }
+    try {
+      await Backend.c.rpc('send_to_shop', params: {'p_amount': a});
+      await refresh();
+      return null;
+    } catch (e) {
+      return friendly(e);
+    }
+  }
+
+  Future<String?> shopPay(double a, String label) async {
+    if (a > shopBalance) return 'Solde Boutique insuffisant. Envoyez d’abord de l’argent depuis votre Portefeuille (profil Affiliation).';
+    if (!live) {
+      shopBalance -= a;
+      txs.insert(0, Tx(label, -a, DateTime.now(), 'Boutique'));
+      notifyListeners();
+      return null;
+    }
+    try {
+      await Backend.c.rpc('shop_pay', params: {'p_amount': a, 'p_label': label});
       await refresh();
       return null;
     } catch (e) {

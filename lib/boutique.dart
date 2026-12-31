@@ -282,8 +282,8 @@ class _CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutState extends State<_CheckoutPage> {
-  String _m = 'Mobile Money';
-  static const _methods = [('Mobile Money', Icons.phone_android_rounded), ('Carte bancaire', Icons.credit_card_rounded), ('PayPal', Icons.payments_rounded), ('Crypto (à confirmer)', Icons.currency_exchange_rounded)];
+  String _m = 'Solde Boutique';
+  static const _methods = [('Solde Boutique', Icons.account_balance_wallet_rounded), ('Mobile Money', Icons.phone_android_rounded), ('Carte bancaire', Icons.credit_card_rounded), ('PayPal', Icons.payments_rounded), ('Crypto (à confirmer)', Icons.currency_exchange_rounded)];
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -305,15 +305,25 @@ class _CheckoutState extends State<_CheckoutPage> {
               value: x.$1,
               groupValue: _m,
               onChanged: (v) => setState(() => _m = v!),
-              title: Text(x.$1),
+              title: x.$1 == 'Solde Boutique' ? m.Text('Solde Boutique (${usd(appState.shopBalance)})') : Text(x.$1),
               secondary: Icon(x.$2, color: _blue),
             ),
           const SizedBox(height: 10),
-          const Text('Les moyens de paiement définitifs seront confirmés. Aucun montant n’est prélevé pour l’instant.', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+          const Text('Le Solde Boutique se recharge depuis votre Portefeuille (profil Affiliation). Les autres moyens de paiement seront confirmés prochainement : aucun montant n’est prélevé pour eux.', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
           const SizedBox(height: 14),
           PButton('Confirmer l’achat', () {
-            final o = _shop.place(widget.items, widget.total, _m);
-            Navigator.pushReplacement(context, fadeRoute(_DonePage(o)));
+            () async {
+              if (_m == 'Solde Boutique') {
+                final err = await appState.shopPay(widget.total, 'Achat boutique');
+                if (err != null) {
+                  if (mounted) showMsg(context, err, error: true);
+                  return;
+                }
+              }
+              if (!mounted) return;
+              final o = _shop.place(widget.items, widget.total, _m);
+              Navigator.pushReplacement(context, fadeRoute(_DonePage(o)));
+            }();
           }),
         ]),
       );

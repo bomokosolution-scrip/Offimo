@@ -205,33 +205,79 @@ class _AppDrawer extends StatelessWidget {
           },
         ),
       );
+  Widget _h(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 10, 0, 8),
+        child: Text(t, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: Color(0xFF94A3B8))),
+      );
+
   @override
   Widget build(BuildContext context) => Drawer(
         child: SafeArea(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            const Text('Menu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 14),
-            ListTile(
-              tileColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF182238) : const Color(0xFFFFF4DC),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              leading: Icon(Icons.swap_horiz_rounded, color: inkOf(context)),
-              title: const Text('Changer de profil', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-              onTap: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const ProfileChoiceScreen()), (_) => false),
-            ),
-            const SizedBox(height: 8),
-            _t(context, Icons.groups_rounded, 'Équipe', () => const _Framed('Équipe', FriendsTab())),
-            _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
-            _t(context, Icons.notifications_none_rounded, 'Notifications', () => const NotificationsScreen()),
-            _t(context, Icons.smart_toy_rounded, 'Assistant OFFIMO', () => const AssistantScreen()),
-            _t(context, Icons.support_agent_rounded, 'Service client', () => const SupportScreen()),
-            _t(context, Icons.info_outline_rounded, 'À propos d’OFFIMO', () => const AboutScreen()),
-            ListTile(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              leading: const Icon(Icons.logout_rounded, color: kErr),
-              title: const Text('Se déconnecter', style: TextStyle(fontWeight: FontWeight.w700, color: kErr)),
-              onTap: () => _logout(context),
-            ),
-          ]),
+          child: ListenableBuilder(
+            listenable: appState,
+            builder: (_, __) => ListView(padding: const EdgeInsets.all(16), children: [
+              const Text('Menu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: const Color(0xFFFFF4DC), borderRadius: BorderRadius.circular(18)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    CircleAvatar(radius: 24, backgroundColor: kNavy, child: m.Text(appState.username.isEmpty ? '?' : appState.username[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20))),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Mon compte', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF111111))),
+                        const Text('Profil Affiliation • 👑 Premium', style: TextStyle(fontSize: 12, color: Color(0xFF7A5200), fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  m.Text('Solde : ${usd(appState.bonus)}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF111111))),
+                  m.Text('Taux : 1 \$ = ${fcFmt(appState.fcRate)} FC', style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569))),
+                ]),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                tileColor: const Color(0xFFFFF4DC),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF111111)),
+                title: const Text('Changer de profil', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF111111))),
+                onTap: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const ProfileChoiceScreen()), (_) => false),
+              ),
+              _h('MON ACTIVITÉ'),
+              _t(context, Icons.groups_rounded, 'Équipe', () => const _Framed('Équipe', FriendsTab())),
+              _t(context, Icons.account_balance_wallet_rounded, 'Finance', () => const _Framed('Finance', WalletTab())),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  tileColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF182238) : const Color(0xFFF8FAFC),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  leading: Icon(Icons.share_rounded, color: inkOf(context)),
+                  title: const Text('Partager mon lien', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  onTap: () {
+                    Navigator.pop(context);
+                    showShareLink(context, 'https://offimo.app/r/${appState.referralCode}', appState.referralCode);
+                  },
+                ),
+              ),
+              _t(context, Icons.notifications_none_rounded, 'Notifications', () => const NotificationsScreen()),
+              _h('AIDE'),
+              _t(context, Icons.smart_toy_rounded, 'Assistant OFFIMO', () => const AssistantScreen()),
+              _t(context, Icons.support_agent_rounded, 'Nous contacter', () => const SupportScreen()),
+              const Padding(padding: EdgeInsets.only(left: 6, bottom: 8), child: Text('Service client et communauté', style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)))),
+              _t(context, Icons.info_outline_rounded, 'À propos d’OFFIMO', () => const AboutScreen()),
+              const SizedBox(height: 6),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                leading: const Icon(Icons.logout_rounded, color: kErr),
+                title: const Text('Se déconnecter', style: TextStyle(fontWeight: FontWeight.w700, color: kErr)),
+                onTap: () => _logout(context),
+              ),
+              const SizedBox(height: 10),
+              const Center(child: Text('OFFIMO • Travail • Gain • Réussite', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)))),
+            ]),
+          ),
         ),
       );
 }
@@ -545,35 +591,131 @@ class WalletTab extends StatefulWidget {
 
 class _WalletTabState extends State<WalletTab> {
   String _f = 'Tout';
+  static const _gold = Color(0xFFF5B301);
+
+  Future<void> _toShop() async {
+    final ctl = TextEditingController();
+    final v = await showDialog<double>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Envoyer vers la Boutique'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          m.Text('Solde disponible : ${usd(appState.bonus)}', style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 10),
+          TextField(controller: ctl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Montant (USD)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(d, double.tryParse(ctl.text.replaceAll(',', '.'))), child: const Text('Envoyer')),
+        ],
+      ),
+    );
+    ctl.dispose();
+    if (v == null || !mounted) return;
+    final err = await appState.sendToShop(v);
+    if (!mounted) return;
+    showMsg(context, err ?? 'Montant envoyé vers votre solde Boutique.', error: err != null);
+  }
+
+  bool _match(Tx t) {
+    if (_f == 'Tout') return t.kind == 'Bonus' || t.kind == 'Gain' || t.kind == 'Retrait' || t.kind == 'Boutique';
+    if (_f == 'Gain') return t.kind == 'Bonus' || t.kind == 'Gain';
+    return t.kind == _f;
+  }
+
+  Widget _row(Tx t) {
+    final plus = t.amount >= 0;
+    final d = t.date;
+    final act = t.label.toLowerCase().contains('activation');
+    final col = t.kind == 'Retrait' ? kErr : (t.kind == 'Boutique' ? const Color(0xFF7C3AED) : const Color(0xFF16A34A));
+    final icon = act || t.kind == 'Bonus' ? Icons.card_giftcard_rounded : (t.kind == 'Retrait' ? Icons.arrow_upward_rounded : (t.kind == 'Boutique' ? Icons.storefront_rounded : Icons.trending_up_rounded));
+    final date = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: surfaceOf(context), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .05), blurRadius: 10, offset: const Offset(0, 4))]),
+      child: Row(children: [
+        CircleAvatar(backgroundColor: col.withValues(alpha: .13), child: Icon(icon, color: col, size: 20)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            m.Text(act ? 'Activation Premium 15 \$ · Effectué' : 'Effectué', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+            m.Text(date, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+          ]),
+        ),
+        m.Text('${plus ? '+' : '-'}${usd(t.amount.abs())}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: plus ? const Color(0xFF16A34A) : col)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: appState,
         builder: (_, __) {
-          final list = appState.txs.where((t) => _f == 'Tout' || t.kind == _f).toList();
+          final list = appState.txs.where(_match).toList();
           return Page2(children: [
-            Row(children: [
-              Expanded(child: PButton('Dépôt', () => go(context, const MoneyScreen(deposit: true)), icon: Icons.add_rounded)),
-              const SizedBox(width: 10),
-              Expanded(child: PButton('Retrait', () => go(context, const MoneyScreen(deposit: false)), outlined: true, icon: Icons.arrow_upward_rounded)),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF5B301), Color(0xFFFFD86B)]),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [BoxShadow(color: _gold.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 8))]),
+              child: Row(children: [
+                const Icon(Icons.account_balance_wallet_rounded, color: Colors.white70, size: 34),
+                Expanded(
+                  child: Column(children: [
+                    const Text('Solde disponible', style: TextStyle(color: Color(0xFF3B2A00), fontWeight: FontWeight.w700, fontSize: 14)),
+                    FittedBox(fit: BoxFit.scaleDown, child: m.Text(usd(appState.bonus), style: const TextStyle(color: Color(0xFF1B1300), fontSize: 38, fontWeight: FontWeight.w900))),
+                  ]),
+                ),
+                const Icon(Icons.account_balance_wallet_rounded, color: Colors.white70, size: 34),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => go(context, const MoneyScreen(deposit: false, affiliation: true)),
+                  style: FilledButton.styleFrom(backgroundColor: kNavy, foregroundColor: Colors.white, minimumSize: const Size(0, 64), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                  child: const FittedBox(child: Text('+ Retrait', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _toShop,
+                  style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: const Color(0xFF1B1300), minimumSize: const Size(0, 64), padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                  child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text('Envoyer vers la Boutique', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                    Text('Utilise ton solde pour acheter des produits digitaux', textAlign: TextAlign.center, style: TextStyle(fontSize: 9.5, height: 1.15)),
+                  ]),
+                ),
+              ),
             ]),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            Center(child: m.Text('Solde Boutique : ${usd(appState.shopBalance)}', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)))),
+            const SizedBox(height: 10),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
-                for (final k in ['Tout', 'Dépôt', 'Retrait', 'Gain', 'Bonus'])
+                for (final k in ['Tout', 'Retrait', 'Gain', 'Boutique'])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(label: Text(k), selected: _f == k, onSelected: (_) => setState(() => _f = k)),
+                    child: ChoiceChip(
+                      label: Text(k),
+                      avatar: _f == k ? const Icon(Icons.check_rounded, size: 16) : null,
+                      selected: _f == k,
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      selectedColor: const Color(0xFFE5DEFF),
+                      onSelected: (_) => setState(() => _f = k),
+                    ),
                   ),
               ]),
             ),
             const SizedBox(height: 12),
-            Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: list.isEmpty
-                  ? const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Aucune transaction.')))
-                  : Column(children: [for (final t in list) TxTile(t)]),
-            ),
+            if (list.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Aucune transaction.'))) else for (final t in list) _row(t),
           ]);
         },
       );
@@ -603,6 +745,21 @@ class _MoneyState extends State<MoneyScreen> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     final v = double.parse(_a.text.replaceAll(',', '.'));
+    if (!widget.deposit) {
+      final h = DateTime.now().toUtc().add(const Duration(hours: 1)).hour; // heure de Kinshasa
+      if (h < 8 || h >= 20) {
+        showMsg(context, 'Les demandes de retrait se font de 08h00 à 20h00.', error: true);
+        return;
+      }
+      if (v < 15) {
+        showMsg(context, 'Le retrait minimum est de 15,00 \$.', error: true);
+        return;
+      }
+      if (v > appState.bonus) {
+        showMsg(context, 'Solde insuffisant.', error: true);
+        return;
+      }
+    }
     setState(() => _busy = true);
     if (widget.deposit) {
       final r = await appState.startDeposit(v);
@@ -636,14 +793,10 @@ class _MoneyState extends State<MoneyScreen> {
   Widget build(BuildContext context) {
     final d = widget.deposit;
     return Scaffold(
-      appBar: AppBar(title: Text(d ? 'Dépôt' : 'Retrait')),
+      appBar: AppBar(title: Text(d ? 'Dépôt' : 'Retrait'), actions: d ? null : [Center(child: Padding(padding: const EdgeInsets.only(right: 16), child: m.Text('Solde : ${usd(appState.bonus)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14))))]),
       body: Page2(children: [
         Banner2(Backend.enabled ? (d ? 'Vous serez redirigé vers la page de paiement sécurisée. Le solde est crédité après confirmation.' : 'Les retraits sont vérifiés avant d’être versés.') : 'Mode démonstration : aucun paiement réel n’est effectué.'),
         const SizedBox(height: 18),
-        if (!d) ...[
-          Text('Solde d’affiliation : ${usd(appState.bonus)} · retrait minimum ${usd(15)}.', style: TextStyle(color: Colors.blueGrey.shade700, height: 1.35)),
-          const SizedBox(height: 12),
-        ],
         Form(
           key: _form,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -665,7 +818,7 @@ class _MoneyState extends State<MoneyScreen> {
                   DropdownMenuItem(value: 'Orange Money', child: Text('Orange Money')),
                   DropdownMenuItem(value: 'M-Pesa', child: Text('M-Pesa')),
                   DropdownMenuItem(value: 'Airtel Money', child: Text('Airtel Money')),
-                  DropdownMenuItem(value: 'Autre Mobile Money', child: Text('Autre Mobile Money')),
+                  DropdownMenuItem(value: 'Africell', child: Text('Africell')),
                 ],
                 onChanged: (v) => setState(() => _m = v ?? _m),
               ),
@@ -677,6 +830,16 @@ class _MoneyState extends State<MoneyScreen> {
             ],
             const SizedBox(height: 22),
             PButton(d ? 'Confirmer le dépôt' : 'Demander le retrait', _submit, loading: _busy),
+            if (!d) ...[
+              const SizedBox(height: 18),
+              const Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Informations importantes', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  SizedBox(height: 8),
+                  Text('• Retrait minimum : \$15.00.\n• Heures de demande de retrait : de 08h00 à 20h00.\n• Traitement : les retraits sont vérifiés avant d’être versés, délai de traitement de 24h à 48h ouvrables.\n• ⚠️ Vérifie bien ton numéro de réception avant de valider, un numéro incorrect peut entraîner la perte du retrait.', style: TextStyle(fontSize: 12.5, height: 1.5)),
+                ]),
+              ),
+            ],
           ]),
         ),
       ]),
@@ -1329,19 +1492,100 @@ void showShareLink(BuildContext c, String link, String code) {
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
+
+  Widget _card(Color bg, IconData i, Color ic, String t, String d) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(i, color: ic),
+            const SizedBox(height: 6),
+            Text(t, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(0xFF111111))),
+            const SizedBox(height: 4),
+            Text(d, style: const TextStyle(fontSize: 11.5, height: 1.35, color: Color(0xFF334155))),
+          ]),
+        ),
+      );
+
+  Widget _g(String t, String v, Color c) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(color: c.withValues(alpha: .13), borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [Expanded(child: Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF111111)))), m.Text(v, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: c))]),
+        ),
+      );
+
+  Widget _link(IconData i, Color c, String t, String url) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            icon: Icon(i, size: 20),
+            label: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
+            style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white, minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('À propos d’OFFIMO')),
         body: Page2(children: [
           const Center(child: OffimoLogo(size: 96)),
+          const SizedBox(height: 6),
+          const Center(child: Text('OFFIMO', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900))),
+          const Center(child: Text('mon bureau mobile', style: TextStyle(fontSize: 14, color: Color(0xFF428CFA), fontWeight: FontWeight.w700))),
           const SizedBox(height: 16),
-          const Text('OFFIMO, mon bureau mobile', textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _card(const Color(0xFFDDF5E8), Icons.groups_rounded, const Color(0xFF16A34A), 'Affiliation', 'Invite tes proches, suis ton équipe sur trois générations et gagne à chaque activation.'),
+            const SizedBox(width: 10),
+            _card(const Color(0xFFEBE3FF), Icons.storefront_rounded, const Color(0xFF7C3AED), 'Boutique', 'Accède à des produits digitaux : ebooks, formations, templates.'),
+          ]),
+          const SizedBox(height: 14),
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Comment gagner ?', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+              const SizedBox(height: 8),
+              const Text('1. Partage ton lien ou ton code.\n2. Ton filleul s’inscrit et active son profil Premium à 15 \$.\n3. Tu gagnes :', style: TextStyle(fontSize: 13, height: 1.5)),
+              _g('Génération 1', '7 \$', const Color(0xFF16A34A)),
+              _g('Génération 2', '2 \$', const Color(0xFF2563EB)),
+              _g('Génération 3', '1 \$', const Color(0xFFF59E0B)),
+              const SizedBox(height: 10),
+              const Text('Retrait minimum : 15 \$ (Accueil → Retirer)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          const Center(child: Text('Travail • Gain • Réussite.', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14))),
+          const SizedBox(height: 12),
+          const Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Où nous trouver ?', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+              SizedBox(height: 6),
+              Text('OFFIMO est situé en République Démocratique du Congo (RDC). Plateforme 100% mobile, utilisable partout en RDC depuis ton téléphone.', style: TextStyle(fontSize: 13, height: 1.45)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Informations importantes :', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+              const SizedBox(height: 6),
+              m.Text(
+                  '• Inscription réservée aux 18 ans et plus.\n• Activation Premium obligatoire pour débloquer les gains d’affiliation.\n• Paiements et retraits par Mobile Money.\n• Retrait minimum : \$15.00, demandes de 08h00 à 20h00, traitement de 24h à 48h ouvrables.\n• Taux du réseau : 1 \$ = ${fcFmt(appState.fcRate)} FC.\n• Un seul compte par personne.\n• Ne partage jamais ton mot de passe.',
+                  style: const TextStyle(fontSize: 13, height: 1.55)),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          const Text('Contact :', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+          const SizedBox(height: 4),
+          const Text('Service client uniquement sur Telegram, chaîne WhatsApp et groupe Telegram pour les annonces.', style: TextStyle(fontSize: 13, height: 1.45)),
           const SizedBox(height: 10),
-          const Text(
-              'OFFIMO est votre bureau dans la poche. Avec le profil Affiliation, vous invitez vos proches, vous suivez votre équipe sur trois générations et vous gagnez à chaque activation : 7 \$, 2 \$ puis 1 \$. Avec le profil Boutique, vous accédez à des produits digitaux (ebooks, formations, templates).\n\n'
-              'Votre portefeuille, votre équipe, vos notifications et le service client sont réunis au même endroit, simplement.\n\n'
-              'Travail • Gain • Réussite.\n\nÉditeur : Bomoko Solution.',
-              style: TextStyle(fontSize: 14, height: 1.5)),
+          _link(Icons.send_rounded, const Color(0xFF229ED9), 'Telegram · Service client', kTelegramSupport),
+          _link(Icons.phone_in_talk_rounded, const Color(0xFF25D366), 'WhatsApp · Chaîne officielle', kWhatsappChannel),
+          _link(Icons.campaign_rounded, const Color(0xFF0F7FB5), 'Telegram · Groupe d’annonces', kTelegramGroup),
+          const SizedBox(height: 10),
+          const Center(child: Text('Ensemble, vers un avenir meilleur.', style: TextStyle(fontStyle: FontStyle.italic, color: Color(0xFF64748B)))),
         ]),
       );
 }
